@@ -84,39 +84,31 @@ function Convert-GridNumberToSlot {
 
 function Format-LevelGates {
     $config = Read-RulesConfigObject
-    $items = @(Read-LevelGates | Sort-Object round)
+    $items = @($config.level_gates | Where-Object { $_.min_lv -gt 0 } | Sort-Object round)
     $lines = @()
     if (-not $items -or $items.Count -eq 0) {
         $lines += Localize "No LV gates configured."
     }
     else {
-        $lines += @($items | ForEach-Object { (Localize "R{0}: LV >= {1}") -f $_.round, $_.min_lv })
+        $lines += Format-PauseTarget $config
+        $lines += @($items | Where-Object { $_.round -lt $config.final_goal.round } | ForEach-Object { (Localize "R{0}: LV >= {1}") -f $_.round, $_.min_lv })
     }
     $lines += ""
     $mode = if ($config.PSObject.Properties.Name -contains "mode") { [string]$config.mode } else { "classic" }
     $boss = if ($config.PSObject.Properties.Name -contains "boss") { [string]$config.boss } else { "classic" }
     if ($mode -eq "zak") {
-        $goalRound = [int]$config.final_goal.round
-        $goalLv = [int]$config.final_goal.lv
-        $reqRound = if ($config.PSObject.Properties.Name -contains "required_goal") { [int]$config.required_goal.round } else { 8 }
-        $reqLv = if ($config.PSObject.Properties.Name -contains "required_goal") { [int]$config.required_goal.lv } else { 60 }
         $adaptive = if ($config.PSObject.Properties.Name -contains "adaptive_pace" -and [bool]$config.adaptive_pace) { "Enabled" } else { "Disabled" }
-        $lines += (Localize "Target pause: R{0} LV{1}+") -f $goalRound, $goalLv
-        $lines += (Localize "Required checkpoint: R{0} LV{1}+") -f $reqRound, $reqLv
+        if (Test-RequiredRound8 $config) { $lines += Localize "R8 end: LV60 required" }
         $lines += Localize "Bleed watch: slots 3 and 7"
         $lines += (Localize "Slot 2: alive once in R{0}") -f $config.prefer_tank_through_round
         $lines += (Localize "Adaptive pace: {0}") -f (Localize $adaptive)
     }
     elseif ($boss -eq "red_boss" -or $mode -eq "all_allies_survive") {
-        $targetLv = if ($config.PSObject.Properties.Name -contains "require_all_allies_alive_before_lv") { [int]$config.require_all_allies_alive_before_lv } else { 60 }
-        $targetRound = if ($config.PSObject.Properties.Name -contains "require_all_allies_alive_through_round") { [int]$config.require_all_allies_alive_through_round } else { 7 }
+        $targetLv = $config.final_goal.lv
+        $targetRound = $config.final_goal.round
         $confirmSamples = if ($config.PSObject.Properties.Name -contains "death_confirm_samples") { [int]$config.death_confirm_samples } else { 3 }
         $lines += Localize "Mode: Adun (5 allies survive)"
         $lines += (Localize "Before R{0} LV{1}: any ally dead ({2}x) restarts") -f $targetRound, $targetLv, $confirmSamples
-        $lines += (Localize "At R{0} LV>={1}: silent manual handover") -f $targetRound, $targetLv
-        if ($config.PSObject.Properties["final_goal"]) {
-            $lines += (Localize "Final manual goal: R{0} LV{1}") -f $config.final_goal.round, $config.final_goal.lv
-        }
     }
     else {
         $lines += Localize "Death before the listed LV restarts immediately."
@@ -124,6 +116,18 @@ function Format-LevelGates {
         $lines += (Localize "Idina dies before LV{0}: restart") -f (Read-IdinaDeathLv)
     }
     return ($lines -join "`r`n")
+}
+
+function Format-PauseTarget {
+    param($Config)
+    if (-not $Config.final_goal) { return Localize "Select a round and enter a positive LV." }
+    return (Localize "Target pause: R{0} LV{1}+") -f $Config.final_goal.round, $Config.final_goal.lv
+}
+
+function Test-RequiredRound8 {
+    param($Config)
+    return ($script:isZak -and $Config.PSObject.Properties["required_goal"] -and
+            $null -ne $Config.required_goal -and $Config.final_goal -and $Config.final_goal.round -gt 8)
 }
 
 function Format-Formation {
@@ -373,11 +377,14 @@ function Read-PaceSnapshot {
     try {
         $pace = Get-Content -LiteralPath $pacePath -Raw -Encoding UTF8 | ConvertFrom-Json
         $cfg = Read-RulesConfigObject
-        $gates = @($cfg.level_gates | Sort-Object round | ForEach-Object { "$($_.round):$($_.min_lv)" })
+        $gates = @($cfg.level_gates | Where-Object {
+            $_.min_lv -gt 0 -and (-not $script:isZak -or $_.round -lt $cfg.final_goal.round)
+        } | Sort-Object round | ForEach-Object { "$($_.round):$($_.min_lv)" })
         $saved = @($pace.profile.gates | ForEach-Object { "$($_[0]):$($_[1])" })
         if (($gates -join ",") -ne ($saved -join ",") -or $pace.profile.boss -ne $script:settingsBoss) { return $null }
         if ($script:isZak) {
             if ($pace.profile.goal.round -ne $cfg.final_goal.round -or $pace.profile.goal.lv -ne $cfg.final_goal.lv -or
+                $pace.profile.require_r8 -ne (Test-RequiredRound8 $cfg) -or
                 $pace.profile.tank -ne $cfg.prefer_tank_through_round) { return $null }
         } elseif ($script:settingsBoss -eq "classic") {
             if ($pace.profile.treant -ne $cfg.treant_revive_lv -or $pace.profile.idina -ne $cfg.idina_death_lv) { return $null }
@@ -1149,7 +1156,7 @@ $fontBody = New-Object System.Windows.Media.FontFamily("Segoe UI, Microsoft Jhen
             <RadioButton x:Name="BossRed" Style="{StaticResource ProfileTab}" GroupName="Boss" Tag="red_boss" Content="Adun &#183; Red Boss"/>
             <RadioButton x:Name="BossZak" Style="{StaticResource ProfileTab}" GroupName="Boss" Tag="zak" Content="Zak &#183; Void Beast"/>
             <Border Width="1" Height="16" Background="#403830" Margin="16,0"/>
-            <TextBlock x:Name="PaceModeLabel" VerticalAlignment="Center" Foreground="#BEAF9B" FontSize="13"/>
+            <TextBlock x:Name="PaceModeLabel" VerticalAlignment="Center" Foreground="#BEAF9B" FontSize="13" MaxWidth="246" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
           <TextBlock x:Name="LiveBossLabel" Foreground="#81C9A4" VerticalAlignment="Center" Margin="12,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
@@ -1481,8 +1488,10 @@ $fontBody = New-Object System.Windows.Media.FontFamily("Segoe UI, Microsoft Jhen
                              Foreground="#AEA292"
                              Margin="0,3,0,9"
                              TextWrapping="Wrap"/>
-                  <CheckBox x:Name="ChkAdaptive" Style="{StaticResource GateCheck}" Margin="0,0,0,10"
-                            Content="Adaptive pace" />
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,9">
+                    <CheckBox x:Name="ChkAdaptive" Style="{StaticResource GateCheck}" Content="Adaptive pace"/>
+                    <CheckBox x:Name="ChkRound8" Style="{StaticResource GateCheck}" Margin="18,0,0,0" Content="R8 end: LV60 required"/>
+                  </StackPanel>
                   <StackPanel x:Name="RedDeathPanel" Orientation="Horizontal" Margin="0,0,0,10" Visibility="Collapsed">
                     <TextBlock Text="Death confirmation (samples)" Foreground="#AEA292" VerticalAlignment="Center" Margin="0,0,12,0"/>
                     <ContentControl x:Name="ConfirmHost"/>
@@ -1814,6 +1823,7 @@ $languageButtons = @($window.FindName("LangZh"), $window.FindName("LangEn"))
 $paceModeLabel = $window.FindName("PaceModeLabel")
 $liveBossLabel = $window.FindName("LiveBossLabel")
 $chkAdaptive = $window.FindName("ChkAdaptive")
+$chkRound8 = $window.FindName("ChkRound8")
 $redDeathPanel = $window.FindName("RedDeathPanel")
 
 # Bind named controls
@@ -2165,21 +2175,21 @@ function Update-ZakProgressRail {
     $script:lastRoundForRail = $CurrentRound
     $totalW = $zakRailContainer.ActualWidth
     if ($totalW -le 0) { $totalW = 480 }
-    $goalRound = if ($profileConfig.PSObject.Properties.Name -contains "final_goal") { [int]$profileConfig.final_goal.round } else { 14 }
-    $goalLv = if ($profileConfig.PSObject.Properties.Name -contains "final_goal") { [int]$profileConfig.final_goal.lv } else { 67 }
-    if ($goalRound -lt 1) { $goalRound = 14 }
+    if (-not $profileConfig.final_goal) { return }
+    $goalRound = [int]$profileConfig.final_goal.round
+    $goalLv = [int]$profileConfig.final_goal.lv
     $ratio = [Math]::Max(0.0, [Math]::Min(1.0, ($CurrentRound / [double]$goalRound)))
     $zakRailFill.Width = $totalW * $ratio
 
     $zakRailTicks.Children.Clear()
     $gates = @(Read-LevelGates | Sort-Object round)
     $milestones = @{}
-    $reqRound = if ($profileConfig.PSObject.Properties.Name -contains "required_goal") { [int]$profileConfig.required_goal.round } else { 8 }
-    $reqLv = if ($profileConfig.PSObject.Properties.Name -contains "required_goal") { [int]$profileConfig.required_goal.lv } else { 60 }
-    $milestones[$reqRound] = [pscustomobject]@{ R = $reqRound; LV = $reqLv; IsGoal = $false }
+    if (Test-RequiredRound8 $profileConfig) {
+        $milestones[8] = [pscustomobject]@{ R = 8; LV = 60; IsGoal = $false }
+    }
     foreach ($g in $gates) {
         $gr = [int]$g.round
-        if ($gr -lt $goalRound) {
+        if ($gr -lt $goalRound -and $g.min_lv -gt 0) {
             $milestones[$gr] = [pscustomobject]@{ R = $gr; LV = [int]$g.min_lv; IsGoal = $false }
         }
     }
@@ -2267,14 +2277,14 @@ function Update-SetupSummary {
     $config = Read-RulesConfigObject
     $mode = if ($config.PSObject.Properties.Name -contains "mode") { [string]$config.mode } else { "classic" }
     $boss = if ($config.PSObject.Properties.Name -contains "boss") { [string]$config.boss } else { "classic" }
-    $gatesText = ((Read-LevelGates | Sort-Object round | ForEach-Object { "R$([int]$_.round) $($script:gte) $([int]$_.min_lv)" }) -join "  $($script:dot)  ")
+    $gatesText = (($config.level_gates | Where-Object { $_.min_lv -gt 0 -and $_.round -lt $config.final_goal.round } | Sort-Object round | ForEach-Object { "R$([int]$_.round) $($script:gte) $([int]$_.min_lv)" }) -join "  $($script:dot)  ")
     if (-not $gatesText) { $gatesText = "None" }
 
+    Add-SetupRow "Mode" (Format-PauseTarget $config)
     if ($mode -eq "zak") {
-        $goalRound = [int]$config.final_goal.round
-        $goalLv = [int]$config.final_goal.lv
-        Add-SetupRow "Mode" ((Localize "Zak pause target (R{0} LV{1}+)") -f $goalRound, $goalLv)
-        Add-SetupRow "Required" (Localize "R8 LV60+  $($script:dot)  Bleed watch: 3, 7")
+        $guard = Localize "Bleed watch: slots 3 and 7"
+        if (Test-RequiredRound8 $config) { $guard = "$(Localize 'R8 end: LV60 required')  $($script:dot)  $guard" }
+        Add-SetupRow "Required" $guard
         Add-SetupRow "Pace gates" $gatesText
         $pace = if ($config.PSObject.Properties["adaptive_pace"] -and $config.adaptive_pace) { Read-PaceSnapshot }
         if ($pace -and $pace.PSObject.Properties.Name -contains "attempts") {
@@ -2294,9 +2304,8 @@ function Update-SetupSummary {
             "{0} {1}" -f $roleDisplayNames[$_], (Convert-SlotToGridNumber ([string]$roles[$_]))
         }) -join "  $($script:dot)  ")
         if ($script:settingsBoss -eq "red_boss") {
-            Add-SetupRow "Mode" ((Localize "Adun: 5 alive at R{0} LV{1}") -f $config.require_all_allies_alive_through_round, $config.require_all_allies_alive_before_lv)
+            Add-SetupRow "Required" (Localize "All five must survive")
         } else {
-            Add-SetupRow "Mode" (Get-BossLabel "classic")
             Add-SetupRow "Death LV" ((Localize "Abala < {0}  $($script:dot)  Idina < {1}") -f (Read-TreantReviveLv), (Read-IdinaDeathLv))
         }
         Add-SetupRow "LV gates" $gatesText
@@ -2455,7 +2464,7 @@ function Set-StatusBadge {
     }
     $monitorStateMeta.Text = Localize $displayStatus
 
-    if ($script:isZak -and $lastLogLine -match 'round=(\d+) lv=(\d+) action=(\w+) restarts=(\d+) reason=(\w*)') {
+    if ($lastLogLine -match 'round=(\d+) lv=(\d+) action=(\w+) restarts=(\d+) reason=(\w*)') {
         $roundNum = [int]$Matches[1]
         $lvNum = [int]$Matches[2]
         $act = $Matches[3]
@@ -2468,8 +2477,10 @@ function Set-StatusBadge {
         $detailParts += (Localize "Retries {0}") -f $retries
         if ($sampleText) { $detailParts += $sampleText }
         $statusDetailText.Text = ($detailParts -join "  $($script:dot)  ")
-        Update-ZakProgressRail $roundNum
-        Update-SquadBars (Parse-HpMapFromLog $lastLogLine)
+        if ($script:isZak) {
+            Update-ZakProgressRail $roundNum
+            Update-SquadBars (Parse-HpMapFromLog $lastLogLine)
+        }
         return
     }
 
@@ -2613,21 +2624,22 @@ function Update-VictoryPreviewFromStatus {
         $victoryInfoText.Text = ""
         return
     }
-    if ($script:isZak -and -not $script:IsSelfTest) {
-        $dir = Get-ToolField $Raw "runDir"
-        $file = if ($dir) { Join-Path $dir "zak-result.json" } else { "" }
+    $dir = Get-ToolField $Raw "runDir"
+    $resultName = if ($script:isZak) { "zak-result.json" } else { "pause-result.json" }
+    $file = if ($dir) { Join-Path $dir $resultName } else { "" }
+    if (-not $script:IsSelfTest -and ($script:isZak -or ($file -and (Test-Path -LiteralPath $file)))) {
         if ($file -and (Test-Path -LiteralPath $file)) {
             $result = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
             if (-not $result.paused) {
                 Set-PreviewImageFromFile ""
                 $captureEmptyText.Text = Localize "Pause not verified yet."
-                $victoryInfoText.Text = "$(Localize 'Zak - manual control, pause unverified')`r`nR$($result.round) LV$($result.lv)`r`n$(Localize $result.reason)"
+                $victoryInfoText.Text = "$(Localize 'Manual control, pause unverified')`r`nR$($result.round) LV$($result.lv)`r`n$(Localize $result.reason)"
                 $victoryInfoText.Foreground = $brushWarning
                 return
             }
             $imagePath = Join-Path $dir "$($result.status)_$($result.restarts)_paused.png"
             Set-PreviewImageFromFile $imagePath
-            $caption = (Localize "Zak - {0} - paused") -f (Localize $result.status)
+            $caption = (Localize "{0} - paused") -f (Localize $result.status)
             $victoryInfoText.Text = "$caption`r`nR$($result.round) LV$($result.lv)  $($script:dot)  $(Localize $result.reason)"
             $victoryInfoText.Foreground = if ($result.status -eq "goal") { $brushSuccess } else { $brushTextPrimary }
         }
@@ -2646,8 +2658,8 @@ function Update-VictoryPreviewFromStatus {
     $info = Get-VictoryInfoFromStatus $Raw
     if (-not $info.Screenshot -or -not (Test-Path -LiteralPath $info.Screenshot)) {
         Set-PreviewImageFromFile ""
-        $captureEmptyText.Text = Localize "No victory screenshot yet."
-        $victoryInfoText.Text = Localize "No victory screenshot yet."
+        $captureEmptyText.Text = Localize "No confirmed pause in this run."
+        $victoryInfoText.Text = ""
         $victoryInfoText.Foreground = $brushTextMuted
         return
     }
@@ -2767,6 +2779,7 @@ $idinaLvHost.Content = $script:idinaDeathLvInput.Root
 $script:confirmInput = New-NumericStepper -Min 1 -Max 99 -Initial 3 -BoxWidth 50 -OnChanged { Save-LvControlsAutomatically }
 $window.FindName("ConfirmHost").Content = $script:confirmInput.Root
 $chkAdaptive.Add_Click({ Save-LvControlsAutomatically })
+$chkRound8.Add_Click({ Save-LvControlsAutomatically })
 
 function Update-GateRowVisual {
     param([int]$RoundIndex)
@@ -2806,7 +2819,7 @@ for ($roundIndex = 1; $roundIndex -le 15; $roundIndex++) {
     [System.Windows.Controls.Grid]::SetColumn($minLabel, 1)
     $grid.Children.Add($minLabel) | Out-Null
 
-    $stepper = New-NumericStepper -Min 0 -Max 999 -Initial 0 -BoxWidth 46 -OnChanged { Save-LvControlsAutomatically }
+    $stepper = New-NumericStepper -Min 0 -Max 99 -Initial 0 -BoxWidth 46 -OnChanged { Save-LvControlsAutomatically }
     [System.Windows.Controls.Grid]::SetColumn($stepper.Root, 2)
     $grid.Children.Add($stepper.Root) | Out-Null
 
@@ -2841,16 +2854,14 @@ function Update-PaceChart {
     $plotW = [Math]::Max(10.0, $w - $padL - $padR)
     $plotH = [Math]::Max(10.0, $h - $padT - $padB)
 
-    $gates = @(Read-LevelGates | Sort-Object round)
+    $gates = @($profileConfig.level_gates | Where-Object { $_.min_lv -gt 0 } | Sort-Object round)
     $pts = @()
     foreach ($g in $gates) {
-        $pts += [pscustomobject]@{ R = [int]$g.round; LV = [int]$g.min_lv; Kind = "gate" }
+        $kind = if ($g.round -eq $profileConfig.final_goal.round) { "goal" } else { "gate" }
+        $pts += [pscustomobject]@{ R = [int]$g.round; LV = [int]$g.min_lv; Kind = $kind }
     }
-    if ($script:isZak) {
+    if ((Test-RequiredRound8 $profileConfig) -and 8 -notin @($gates | ForEach-Object { $_.round })) {
         $pts += [pscustomobject]@{ R = 8; LV = 60; Kind = "req" }
-        $goalR = [int]$profileConfig.final_goal.round
-        $goalL = [int]$profileConfig.final_goal.lv
-        $pts += [pscustomobject]@{ R = $goalR; LV = $goalL; Kind = "goal" }
     }
 
     $minLv = 40; $maxLv = 70
@@ -2979,29 +2990,7 @@ function Load-LvControls {
         }
         $script:treantReviveLvInput.Value = Read-TreantReviveLv
         $script:idinaDeathLvInput.Value = Read-IdinaDeathLv
-        if ($script:settingsBoss -eq "red_boss") {
-            $target = $script:lvControls[[int]$profileConfig.require_all_allies_alive_through_round]
-            $target.Check.IsChecked = $true
-            $target.Check.IsEnabled = $false
-            $target.Input.Min = 1
-            $target.Input.Value = [int]$profileConfig.require_all_allies_alive_before_lv
-            foreach ($index in 1..15) {
-                if ($index -gt $profileConfig.require_all_allies_alive_through_round -and $profileConfig.handover_on_gate_pass) {
-                    $script:lvControls[$index].Check.IsEnabled = $false
-                    $script:lvControls[$index].Input.Root.IsEnabled = $false
-                }
-            }
-        }
-        if ($script:isZak) {
-            foreach ($fixed in @(8, 14, 15)) {
-                $script:lvControls[$fixed].Check.IsEnabled = $false
-                $script:lvControls[$fixed].Input.Root.IsEnabled = $false
-            }
-            foreach ($goal in @($profileConfig.required_goal, $profileConfig.final_goal)) {
-                $script:lvControls[[int]$goal.round].Check.IsChecked = $true
-                $script:lvControls[[int]$goal.round].Input.Value = $goal.lv
-            }
-        }
+        $chkRound8.IsChecked = $script:isZak -and $profileConfig.PSObject.Properties["required_goal"] -and $null -ne $profileConfig.required_goal
     }
     finally {
         $script:loadingLvControls = $false
@@ -3014,7 +3003,6 @@ function Load-LvControls {
 function Save-LvControls {
     $gates = @()
     foreach ($roundIndex in 1..15) {
-        if ($script:isZak -and $roundIndex -in @(8,14,15)) { continue }
         if ([bool]$script:lvControls[$roundIndex].Check.IsChecked) {
             $gates += [pscustomobject]@{
                 round = $roundIndex
@@ -3022,7 +3010,9 @@ function Save-LvControls {
             }
         }
     }
+    if (-not (Get-PauseGoal $gates)) { throw (Localize "Select a round and enter a positive LV.") }
     $options = @{
+        RequireRound8 = [bool]$chkRound8.IsChecked
         Gates = $gates
         TreantReviveLv = $script:treantReviveLvInput.Value
         IdinaDeathLv = $script:idinaDeathLvInput.Value
@@ -3044,6 +3034,7 @@ function Save-LvControlsAutomatically {
     }
     catch {
         $rulesInfoText.Text = "ERROR: $($_.Exception.Message)"
+        $paceModeLabel.Text = Localize "Not saved"
     }
 }
 
@@ -3063,7 +3054,7 @@ $btnSaveRules.Add_Click($saveRulesHandler)
 
 $btnResetRules.Add_Click({
     try {
-        Save-RulesSettings -Gates (Get-DefaultLevelGates) -TreantReviveLv (Get-DefaultTreantReviveLv) -IdinaDeathLv (Get-DefaultIdinaDeathLv) -AdaptivePace $true -DeathConfirmSamples 3 | Out-Null
+        Save-RulesSettings -Gates (Get-DefaultLevelGates) -TreantReviveLv (Get-DefaultTreantReviveLv) -IdinaDeathLv (Get-DefaultIdinaDeathLv) -AdaptivePace $true -DeathConfirmSamples 3 -RequireRound8 $true | Out-Null
         Load-LvControls
         Update-SetupSummary
         Show-Info "Reset LV rules to defaults."
@@ -3372,26 +3363,28 @@ $script:runButtonHandlers = @{
 
 function Update-ProfileSummary {
     $enabledGates = @($script:profileConfig.level_gates | Where-Object { [int]$_.min_lv -gt 0 } | Sort-Object round)
-    if ($script:settingsBoss -eq "red_boss") {
-        $limit = [int]$script:profileConfig.require_all_allies_alive_through_round
-        $deathHintText.Text = (Localize "R{0} LV{1}+ with all five alive: manual control, no pause.") -f $limit, $script:profileConfig.require_all_allies_alive_before_lv
-    } elseif ($script:isZak) {
-        $limit = 14
-    } else {
-        $limit = if ($enabledGates.Count) { [int]$enabledGates[-1].round } else { 0 }
+    $limit = if ($enabledGates.Count) { [int]$enabledGates[-1].round } else { 0 }
+    $chkRound8.IsEnabled = $limit -gt 8
+    foreach ($index in 1..15) {
+        $entry = $script:lvControls[$index]
+        $isGoal = $index -eq $limit
+        $entry.MinLabel.Text = if ($isGoal) { Localize "Pause" } else { Localize "Min LV" }
+        $entry.MinLabel.Foreground = if ($isGoal) { $brushAccentLight } elseif ($entry.Check.IsChecked) { $brushTextMuted } else { $brushTextSubtle }
     }
-    $eligible = @($enabledGates | Where-Object {
-        if ($script:isZak) { $_.round -in @(11, 13) }
-        else { $_.round -gt 1 -and $_.round -lt $limit }
-    } | ForEach-Object { "R$($_.round)" })
+    if ($script:settingsBoss -eq "red_boss") {
+        $deathHintText.Text = Localize "Five allies must be alive at the pause target."
+    }
+    $eligible = @($enabledGates | Where-Object { $_.round -lt $limit } | ForEach-Object { "R$($_.round)" })
     $paceModeLabel.Text = if (-not $chkAdaptive.IsChecked) { Localize "Adaptive off" }
         elseif (-not $eligible.Count) { Localize "No eligible gates" }
         else { (Localize "Adaptive: {0}") -f ($eligible -join " / ") }
+    $paceModeLabel.ToolTip = $paceModeLabel.Text
     $paceModeLabel.Foreground = if ($eligible.Count -and $chkAdaptive.IsChecked) { $brushSuccess } else { $brushTextMuted }
 }
 
 function Update-ProfileView {
     param([switch]$LanguageOnly)
+    $copyrightText.Text = if ($script:uiLanguage -eq "en") { "Author: Elias  Redistribution prohibited." } else { $script:copyrightFullText }
     foreach ($label in $script:uiStrings) {
         $element = $window.FindName($label.Name)
         $element.($label.Property) = Localize $label.Key
@@ -3417,21 +3410,21 @@ function Update-ProfileView {
         Set-DeviceFields $DeviceKind
     }
     Set-DeviceHeadings
+    $chkRound8.Visibility = if ($script:isZak) { "Visible" } else { "Collapsed" }
+    $victoryTitleText.Text = Localize "Pause result"
+    $captureEmptyText.Text = Localize "No confirmed pause in this run."
+    $victoryHelpText.Text = Localize "The game stays paused at the target. Click preview to open full image."
+    $rulesHintText.Text = Localize "Last checked round with LV > 0: pause target. Earlier rounds: adaptive pace."
     if ($script:isZak) {
         $rulesListTitleText.Text = Localize "Zak survival rules"
         $deathHintText.Text = (Localize "Slot 2 alive once in R{0}. Watch bleed on slots 3 and 7.") -f $profileConfig.prefer_tank_through_round
-        $rulesHintText.Text = Localize "Changes apply next battle. R8 LV60 and the R14 LV67 target are fixed."
-        $victoryTitleText.Text = Localize "Zak paused result"
-        $victoryHelpText.Text = Localize "The game stays paused at the target. Click preview to open full image."
-        $captureEmptyText.Text = Localize "No confirmed Zak pause in this run."
+        $rulesHintText.Text += " " + (Localize "Changes apply next battle.")
     } else {
-        $rulesHintText.Text = Localize "Same-round catch-up only. Final and survival checks stay fixed."
         if ($script:settingsBoss -eq "classic") {
             $rulesListTitleText.Text = Localize "Tree survival rules"
             $deathHintText.Text = Localize "Restart below these levels. After the tree threshold, check revival next round."
         } else {
             $rulesListTitleText.Text = Localize "All five must survive"
-            $victoryTitleText.Text = Localize "Handover result"
         }
     }
     & $updateDeviceDirty
@@ -3703,6 +3696,12 @@ if ($SelfTest) {
                 }
                 $navGates.IsChecked = $true
                 $window.Content.UpdateLayout()
+                if ($profileConfig.final_goal -and $script:lvControls[[int]$profileConfig.final_goal.round].MinLabel.Text -ne (Localize "Pause")) {
+                    throw "Pause target label is missing."
+                }
+                if (@(1..15 | Where-Object { -not $script:lvControls[$_].Check.IsEnabled }).Count) {
+                    throw "A round is still locked."
+                }
                 if ($chkAdaptive.Visibility -ne "Visible" -or $rulesInfoText.Text.Length -lt 5) {
                     throw "Profile gates did not render."
                 }

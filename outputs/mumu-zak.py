@@ -150,10 +150,11 @@ class Reader:
 class Battle:
     def __init__(self, goal, gates, checkpoint=None, preferred=None, tank_through=11):
         self.target, self.level = goal["round"], goal["lv"]
-        if not (1 <= self.target < 15 and 10 <= self.level <= 99):
+        if not (1 <= self.target <= 15 and 1 <= self.level <= 99):
             raise ValueError("Invalid Zak goal")
-        self.gates = gates
+        self.gates = tuple((r, lv) for r, lv in gates if r < self.target and lv > 0)
         self.preferred = preferred or {"round": 8, "lv": 60}
+        self.require_r8 = self.target > 8
         self.preferred_hit = False
         self.round8_failed = False
         self.waiting_for_three = False
@@ -221,8 +222,12 @@ class Battle:
                 self.preferred_hit = True
             # Keep the last R8 score separate from gains during R9. A missing
             # R8 observation when joining a battle can only be judged at R9.
-            if r == 9:
+            if self.require_r8 and r == 9:
                 self.round8_failed = self.rounds.get(8, (lv, lv))[1] < 60
+        if self.round8_failed:
+            return "round8_below_60"
+        if self.require_r8 and valid and r == self.target == 9 and self.turn < 9:
+            return ""
         if valid and r == self.target and lv >= self.level:
             # Pause on the first candidate. Check the actual values on the frozen menu.
             return "verify_goal"
@@ -232,8 +237,6 @@ class Battle:
             return "checkpoint"
         if self.unreadable >= 16:
             return "hud_uncertain"
-        if self.round8_failed:
-            return "round8_below_60"
 
         self.turn_samples += 1
         for slot, width in widths.items():
@@ -303,7 +306,7 @@ class Battle:
         deficit = self.pace_deficit(r, lv) if valid and r == self.turn and lv == self.lv else 0
         # Extra catch-up time expires at the next round. Never bypass an
         # older gate, a missing tank, or any of the survival decisions above.
-        allowance = 0 if r == 9 else self.grace.get(r, 1)
+        allowance = self.grace.get(r, 1)
         if (0 < deficit <= allowance and (r, lv + deficit) in self.gates
                 and all(lv >= minimum for gate, minimum in self.gates if gate < r)
                 and (deficit == 1 or self.down_round is None)):
@@ -316,14 +319,14 @@ class Battle:
     def frozen(self, reason, r, lv):
         if r is None or lv is None:
             return "review"
+        if reason == "round8_below_60":
+            return "restart" if r == 9 and self.round8_failed else "review"
         if r == self.target and lv >= self.level:
             return "goal"
         if reason in ("checkpoint", "hud_uncertain", "review", "limit", "verify_goal"):
             return "review"
         if r < self.target and lv >= self.level:
             return "review"
-        if reason == "round8_below_60":
-            return "restart" if r == 9 and self.round8_failed else "review"
         if r == 14 and self.turn < 14 and reason in ("ally_charged_bleed", "ally_bleed_risk", "ally_wipe_risk"):
             return "review"
         if reason in ("ally_no_revive_risk", "ally_revive_required") and r > self.tank_through:
@@ -372,11 +375,21 @@ def new_battle(args, api):
     data = json.loads(Path(args.rules_config).read_text(encoding="utf-8-sig"))
     if data.get("mode") != "zak" or data.get("boss") != "zak":
         raise ValueError("Profile changed; stopped")
-    battle = Battle(data["final_goal"], api.normalize_level_gates(data["level_gates"]),
+    gates = api.active_gates(api.normalize_level_gates(data["level_gates"]))
+    if data.get("pause_on_last_gate") is True:
+        if not gates:
+            raise ValueError("No active pause target")
+        goal = dict(round=gates[-1][0], lv=gates[-1][1])
+    else:
+        goal = data["final_goal"]
+        gates = tuple(g for g in gates if g != (9, 60))
+    battle = Battle(goal, gates,
                     args.zak_pause_round, data.get("required_goal"), data.get("prefer_tank_through_round", 11))
-    if (data.get("adaptive_pace") is True and (battle.target, battle.level) == (14, 67)
+    battle.require_r8 = battle.target > 8 and data.get("required_goal", True) is not None
+    eligible = [r for r, _ in battle.gates]
+    if (data.get("adaptive_pace") is True and eligible
             and not args.dry_run and not args.zak_pause_round):
-        profile = {"version": 2, "boss": "zak", "goal": data["final_goal"],
+        profile = {"version": 3, "boss": "zak", "goal": goal, "require_r8": battle.require_r8,
                    "gates": [list(pair) for pair in battle.gates],
                    "tank": battle.tank_through,
                    "formation": json.loads(Path(args.formation_config or Path(args.root) / "formation.json")
@@ -384,13 +397,46 @@ def new_battle(args, api):
         name = history_name(getattr(args, "serial", SERIAL))
         if getattr(args, "device_kind", "emulator") == "usb":
             name = history_name("usb-" + args.serial)
-        battle.memory = api.PaceMemory(Path(args.root) / "work" / name, profile)
-        battle.grace = {r: battle.memory.grace(r) for r in api.PaceMemory.ROUNDS}
+        battle.memory = api.PaceMemory(Path(args.root) / "work" / name, profile, eligible)
+        battle.grace = {r: battle.memory.grace(r) for r in eligible}
     return battle
 
 
 class SceneChanged(RuntimeError):
     """The expected input target is gone. Yield control without another tap."""
+
+
+def wait_for_scene(read, expected, seconds, *, keep_menu=False, after_start=False):
+    deadline = time.monotonic() + seconds
+    streak = 0
+    while time.monotonic() < deadline:
+        image, kind = read()
+        if keep_menu and kind in ("battle", "zak_prep"):
+            raise SceneChanged("menu_closed")
+        if after_start and kind == "menu":
+            raise SceneChanged("unexpected_menu")
+        if expected == "menu" and kind == "zak_prep":
+            raise SceneChanged("unexpected_prep")
+        streak = streak + 1 if kind == expected else 0
+        if streak >= 2:
+            return image
+    raise SceneChanged("unverified_" + expected)
+
+
+def verified_menu(await_scene, reader):
+    """Wait for queued hits, then require two matching readings on the open menu."""
+    paused = await_scene("menu", 3)
+    until = time.monotonic() + .65
+    while time.monotonic() < until:
+        paused = await_scene("menu", 1, keep_menu=True)
+    r, lv = reader.numbers(paused)
+    for _ in range(6):
+        again = await_scene("menu", 2, keep_menu=True)
+        fresh = reader.numbers(again)
+        if (r, lv) == fresh and r and lv:
+            return again, r, lv
+        r, lv = fresh
+    return again, None, None
 
 
 def retry_limit_reached(restarts, limit):
@@ -466,7 +512,7 @@ def monitor(api, args, root, run_dir, lv_module, round_module):
         item = dict(sample=sample, elapsed=elapsed, scene=kind, action=action,
                     down_round=battle.down_round, tank_confirmed=battle.tank_confirmed,
                     next_round_missing=battle.next_round_missing,
-                    preferred_hit=battle.preferred_hit,
+                    preferred_hit=battle.preferred_hit, target_round=battle.target, target_lv=battle.level,
                     charged=battle.charge >= 3,
                     reason=reason, round=r, effective_lv=lv, hp=hp, restart_count=restarts)
         if action in ("new_attempt", "catch_up", "pause", "goal", "restart"):
@@ -496,21 +542,8 @@ def monitor(api, args, root, run_dir, lv_module, round_module):
         api.tap(args, *device_point(size, coord))
         return fresh
 
-    def await_scene(expected, seconds, *, keep_menu=False, after_start=False):
-        deadline = time.monotonic() + seconds
-        streak = 0
-        while time.monotonic() < deadline:
-            image, kind = read()
-            if keep_menu and kind in ("battle", "zak_prep"):
-                raise SceneChanged("menu_closed")
-            if after_start and kind == "menu":
-                raise SceneChanged("unexpected_menu")
-            if expected == "menu" and kind == "zak_prep":
-                raise SceneChanged("unexpected_prep")
-            streak = streak + 1 if kind == expected else 0
-            if streak >= 2:
-                return image
-        raise SceneChanged("unverified_" + expected)
+    def await_scene(expected, seconds, **options):
+        return wait_for_scene(read, expected, seconds, **options)
 
     def start_from_prep():
         click("zak_prep", api.TAP_START)
@@ -525,20 +558,7 @@ def monitor(api, args, root, run_dir, lv_module, round_module):
         hp = hp_widths(observed, contiguous=True)
         before_hp = hp_widths(before, contiguous=True)
         visible = [s for s in BARS if min(hp[s], before_hp[s]) >= 22]
-        paused = await_scene("menu", 3)
-        # Pending damage can finish counting even after the pause menu opens.
-        until = time.monotonic() + .65
-        while time.monotonic() < until:
-            paused = await_scene("menu", 1, keep_menu=True)
-        r, lv = reader.numbers(paused)
-        for _ in range(6):
-            again = await_scene("menu", 2, keep_menu=True)
-            fresh = reader.numbers(again)
-            if (r, lv) == fresh and r and lv:
-                break
-            r, lv = fresh
-        else:
-            r = lv = None
+        again, r, lv = verified_menu(await_scene, reader)
         outcome = battle.frozen(reason, r, lv)
         if outcome == "goal" and not visible:
             outcome, reason = "review", "survival_unverified"
@@ -553,6 +573,7 @@ def monitor(api, args, root, run_dir, lv_module, round_module):
         if outcome != "restart":
             record(outcome, reason, r, lv, True, visible)
         if outcome == "goal" and battle.memory:
+            battle.rounds.setdefault(r, [lv, lv])[1] = lv
             battle.memory.learn(f"{run_dir.name}:{restarts}", battle.rounds, "goal", r, lv)
         emit("menu", outcome, reason, r, lv)
         return outcome, (r, lv)

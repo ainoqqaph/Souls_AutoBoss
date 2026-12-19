@@ -1,6 +1,6 @@
 # Souls_AutoBoss · 進階手冊 / Reference
 
-[回到首頁](README.md) · [繁中操作手冊](AI-USER-GUIDE.md) · [Windows ZIP](https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest/download/Souls_AutoBoss-Windows.zip)
+[回到首頁](README.md) · [English home](README.en.md) · [繁中操作手冊](AI-USER-GUIDE.md) · [Windows ZIP](https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest/download/Souls_AutoBoss-Windows.zip)
 
 ## English quick start
 
@@ -33,16 +33,21 @@ py -3.13 -m pip install --target work/python_deps -r requirements.txt
 各首領的「等級門檻 → 自適應追趕」獨立儲存。輸入數字後按 Enter 或離開欄位。
 目前執行中的首領不會跟著切換。詳細判斷與存檔位置見 [AI 使用者引導手冊](AI-USER-GUIDE.md)。
 
-- Tree / Zoltan: learns at R4 LV40 and R7 LV45. R10 LV50 is fixed.
-- Adun / Red Boss: learns at R4 LV51. R7 LV60 with all five alive hands control to the player, without pausing.
-- Zak: learns at R11 and R13. R8 LV60 and R14 LV67 stay fixed.
+The last checked round with a positive LV is the pause target. All earlier
+positive gates are eligible for local learning. Defaults:
+
+- Tree / Zoltan: learns at R4 LV40 and R7 LV45. Pause at R10 LV50.
+- Adun / Red Boss: learns at R4 LV51. Pause at R7 LV60 with all five allies alive.
+- Zak: learns at R11 LV61 and R13 LV64. Pause at R14 LV67 with a surviving ally.
+  The separate R8 end check is enabled by default when the target is later than R8.
 - Each profile saves its own gates, formation and local learning. The original profile keeps the root files;
   the others use `work/boss-profiles/<key>/`. Selecting a profile does not switch the game.
 - The tree and red emulator profiles use the original 720x1280 layout. USB phones use calibrated video.
   They reload gates on the next battle decision. Formation changes require a monitor restart.
   Eligible checkpoints can wait for a one-level deficit in the same round, or two with sufficient evidence.
-  The last tree gate, red handover and survival checks have no adaptive extension.
-  Disable Adaptive pace to enforce immediate gates for these two bosses.
+  The final gate allows attacks in the target round, never a lower target or an extra round.
+  Check pause-result.json for Zoltan or Adun. Only status=goal with paused=true is a verified success.
+  A changed scene, uncertain HUD or missing HP evidence stops automation for manual review.
 
 ## Android USB 手機（三個首領共用）
 
@@ -84,22 +89,22 @@ Start with the dashboard. The active lineup occupies 1, 2, 3, 5, 7.
 The runner uses the local video stream, not the Windows desktop. It does
 not change heroes, buy entries, tap Quit, or confirm the result.
 
-- Required: LV60 by the end of R8. Confirm the switch to R9 before
+- Optional check (on by default for targets after R8): LV60 by the end of R8. Confirm the switch to R9 before
   checking the last stable R8 reading. R9 damage cannot rescue a miss.
   Neither learning nor pending revivals can waive this check.
-  Later pace checks: R11 >= 61, R13 >= 64. If just one level short there,
+  Default pace checks: R11 >= 61, R13 >= 64. If just one level short there,
   allow that round to finish. Bleed and wipe checks still take priority.
   New settings are read on the next attempt.
 - Local learning: `adaptive_pace` in rules.json enables one extra level
-  of catch-up at R11 or R13 only. It needs at least eight completed
+  of catch-up at any earlier configured gate. It needs at least eight completed
   observations at that gate and two gains of at least two levels. Fast
   gains must account for 20% of the last 24 observations, or a trailing
-  attempt must have reached LV65+ at R14. Three failed two-level trials
+  attempt must have reached within two levels of the goal in the target round. Three failed two-level trials
   in a row restore the original one-level allowance. This is a heuristic,
   not a prediction that a run will reach LV67.
   Only verified retries and goals update work/zak-pace-r8.json (other
   emulator addresses have a separate suffixed history). A gate needs
-  readings on both adjacent rounds; early stops at the gate do not count
+  readings on both adjacent rounds (only the next for R1); early stops at the gate do not count
   as missed gains. No training during dry runs, handovers or manual checks.
   Setting `adaptive_pace` to false restores fixed rules next attempt.
   The file is local to the running package. Changed formation settings
@@ -114,12 +119,12 @@ not change heroes, buy entries, tap Quit, or confirm the result.
   team readings can defer the slot 2 no-revive decision by up to eight
   frames. Slots 1, 3 and 5 must stay strong. No delay for bleed, wipe
   or the R8 level check. The log marks this short wait as `wait_slot7`.
-  This does not delay a goal pause or the R15 deadline. HP widths are visual estimates,
+  This does not delay a goal pause or the configured deadline. HP widths are visual estimates,
   not exact HP or evidence of a specific debuff. A wipe can still happen.
-- Pause on R14 LV67+ and verify the menu HUD. Mark success only if at least
+- Pause at the selected target (default R14 LV67+) and verify the menu HUD. Mark success only if at least
   one ally also had a substantial HP bar in both frames before pausing;
   otherwise keep the pause for review. Read only the current level
-  at the top right, never the record. R15 is too late. At the retry limit
+  at the top right, never the record. A later round is too late. At the retry limit
   or uncertain values, leave the battle paused for review when possible.
 - Results: `work/mumu_runs/<run>/zak-result.json` and rule_run.jsonl.
   A handover is not a verified pause. A changed menu, changed HUD before
@@ -193,7 +198,7 @@ If another AI assistant needs to guide a user through setup, give it `AI-USER-GU
 - If the center ally has strong HP/slot evidence, one weak or borderline body frame alone does not restart the run.
 - LV gates plus Abala/Idina death-before LV thresholds are configurable in `rules.json`, `MuMuAutoRunner-Settings.cmd`, or menu option 8. Defaults are:
   - R4 LV40 and R7 LV45 (same-round adaptive allowance when enabled).
-  - R10 LV50 (no extension).
+  - R10 LV50 (pause once reached during R10).
   - Abala death before LV55 restarts immediately; at or after LV55 the revive-wait rule starts.
   - Idina death before LV60 restarts immediately.
 - Formation is configurable in `formation.json`, `MuMuAutoRunner-Settings.cmd`, or menu option 9. Default is `Zenon=5, Dex=2, Idina=3, LuLu=1, Abala=7`, using current grid positions `1,2,3,5,7`:

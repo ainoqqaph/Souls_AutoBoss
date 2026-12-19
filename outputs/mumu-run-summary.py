@@ -231,6 +231,7 @@ def zak_brief(batches):
                 continue
             number = offset + item["restart_count"]
             row = attempts.setdefault(number, {"rounds": {}, "reason": "", "catch_up": False})
+            row["target"] = item.get("target_round", 14)
             row["rounds"][turn] = max(row["rounds"].get(turn, 0), lv)
             action = item["action"]
             if action == "catch_up":
@@ -242,13 +243,16 @@ def zak_brief(batches):
     if not attempts:
         return "Zak: no battle readings"
     rows = list(attempts.values())
-    r14 = [row["rounds"][14] for row in rows if 14 in row["rounds"]]
+    goals_by_round = []
+    for target in sorted({row["target"] for row in rows}):
+        levels = [row["rounds"][target] for row in rows if row["target"] == target and target in row["rounds"]]
+        goals_by_round.append(f"R{target}:{len(levels)} best_R{target}:{max(levels, default='-')}")
     pace = sum(row["reason"] in ("below_pace", "round8_below_60") for row in rows)
     risks = sum(row["reason"].startswith("ally_") for row in rows)
     goals = sum(row["reason"] == "goal" for row in rows)
     caught = sum(row["catch_up"] for row in rows)
     early = sum(row["rounds"].get(8, 0) >= 60 for row in rows)
-    return (f"Zak n={len(rows)} R8>=60:{early} R14:{len(r14)} best_R14:{max(r14, default='-')} "
+    return (f"Zak n={len(rows)} R8>=60:{early} {' '.join(goals_by_round)} "
             f"catch_up:{caught} pace:{pace} risk:{risks} goals:{goals}")
 
 

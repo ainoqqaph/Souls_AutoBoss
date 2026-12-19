@@ -2,10 +2,11 @@
     "boss": "zak",
     "mode": "zak",
     "level_gates": [
-        {"round": 9, "min_lv": 60},
         {"round": 11, "min_lv": 61},
-        {"round": 13, "min_lv": 64}
+        {"round": 13, "min_lv": 64},
+        {"round": 14, "min_lv": 67}
     ],
+    "pause_on_last_gate": true,
     "required_goal": {"round": 8, "lv": 60},
     "adaptive_pace": true,
     "prefer_tank_through_round": 11,

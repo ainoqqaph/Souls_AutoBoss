@@ -26,9 +26,14 @@ function Show-LevelGates {
         }
     }
     $config = Read-RulesConfigObject
+    if ($config.final_goal) { Write-Host "  Pause: R$($config.final_goal.round) LV$($config.final_goal.lv)+" }
     if ($config.PSObject.Properties["mode"] -and $config.mode -eq "zak") {
-        Write-Host "  Zak: required R8 LV60+; pause R$($config.final_goal.round) LV$($config.final_goal.lv)+"
+        if ($config.required_goal -and $config.final_goal.round -gt 8) { Write-Host "  Zak: required R8 LV60+" }
         Write-Host "  Slot 2 alive once in R$($config.prefer_tank_through_round); bleed guard: 3, 7."
+        return
+    }
+    if ($script:settingsBoss -eq "red_boss") {
+        Write-Host "  Adun: all five allies must survive."
         return
     }
     Write-Host ("  Abala death restarts before: LV < {0}" -f (Read-TreantReviveLv))
@@ -61,8 +66,8 @@ function Set-LevelGate {
     if ($Round -lt 1 -or $Round -gt 15) {
         throw "Round must be 1 to 15."
     }
-    if ($MinLv -lt 0 -or $MinLv -gt 999) {
-        throw "LV must be 0 to 999."
+    if ($MinLv -lt 0 -or $MinLv -gt 99) {
+        throw "LV must be 0 to 99."
     }
 
     $byRound = @{}
@@ -96,7 +101,7 @@ function Remove-LevelGate {
 Ensure-RulesConfig | Out-Null
 
 if ($ResetDefault) {
-    Save-RulesSettings -Gates (Get-DefaultLevelGates) -TreantReviveLv (Get-DefaultTreantReviveLv) -IdinaDeathLv (Get-DefaultIdinaDeathLv) | Out-Null
+    Save-RulesSettings -Gates (Get-DefaultLevelGates) -TreantReviveLv (Get-DefaultTreantReviveLv) -IdinaDeathLv (Get-DefaultIdinaDeathLv) -RequireRound8 $true -AdaptivePace $true -DeathConfirmSamples 3 | Out-Null
     Show-LevelGates -Gates (Read-LevelGates)
     exit 0
 }
@@ -144,7 +149,7 @@ while ($true) {
     switch ($choice) {
         "1" {
             $round = Read-MenuInt -Prompt "Round number (1-15)" -Min 1 -Max 15
-            $minLv = Read-MenuInt -Prompt "Minimum LV for this round" -Min 0 -Max 999
+            $minLv = Read-MenuInt -Prompt "Minimum LV for this round" -Min 0 -Max 99
             Set-LevelGate -Round $round -MinLv $minLv
         }
         "2" {
@@ -152,7 +157,7 @@ while ($true) {
             Remove-LevelGate -Round $round
         }
         "3" {
-            Save-RulesSettings -Gates (Get-DefaultLevelGates) -TreantReviveLv (Get-DefaultTreantReviveLv) -IdinaDeathLv (Get-DefaultIdinaDeathLv) | Out-Null
+            Save-RulesSettings -Gates (Get-DefaultLevelGates) -TreantReviveLv (Get-DefaultTreantReviveLv) -IdinaDeathLv (Get-DefaultIdinaDeathLv) -RequireRound8 $true -AdaptivePace $true -DeathConfirmSamples 3 | Out-Null
         }
         "4" {
             $level = Read-MenuInt -Prompt "Abala death restarts before LV (1-999)" -Min 1 -Max 999

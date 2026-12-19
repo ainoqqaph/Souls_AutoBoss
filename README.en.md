@@ -1,0 +1,88 @@
+<p align="center">
+  <a href="README.md">繁體中文</a> &nbsp; · &nbsp; <strong>English</strong>
+</p>
+
+<p align="center">
+  <img src="docs/images/three-bosses.png" width="100%" alt="Souls_AutoBoss: Zoltan, Adun and Zak">
+</p>
+
+<p align="center">
+  <strong>SOULS boss battle assistant for Windows</strong><br>
+  Track the current round, boss level and party health. Retry missed runs and pause the game when you reach your target.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest/download/Souls_AutoBoss-Windows.zip"><strong>Download for Windows</strong></a>
+  &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
+  &nbsp; · &nbsp; <a href="#set-a-pause-target">Pause settings</a>
+  &nbsp; · &nbsp; <a href="#screenshots">Screenshots</a>
+</p>
+
+## Boss profiles
+
+| Boss | Default adaptive rounds | Default pause target |
+| :--- | :--- | :--- |
+| **Zoltan** · Tree | R4 Lv40, R7 Lv45 | **R10 Lv50**. Abala's revival and Idina's survival rules still apply. |
+| **Adun** · Red Boss | R4 Lv51 | **R7 Lv60** with all five allies alive. |
+| **Zak** · Void Beast | R11 Lv61, R13 Lv64 | **R14 Lv67** with a surviving ally. By default, Zak must also reach Lv60 by the end of R8. |
+
+## Set a pause target
+
+In **LV Gates**, check the rounds you want and enter a positive minimum level for each. The highest numbered active round is marked **Pause**. Leave the field or press Enter to save. Review **Active rules** before starting.
+
+For example, set Adun to R4 Lv51, R7 Lv60 and R10 Lv64. R4 and R7 now allow same-round catch-up. At R10 the runner waits for Lv64 and all five allies. It does not restart just because R10 began below Lv64. Uncheck R10 to move the target back to R7.
+
+**Adaptive pace** uses local battle history to allow a one-level gap, or two when earlier runs support it. It never lowers the pause target or relaxes survival checks. Each boss has its own settings. Zak's **R8 end: LV60 required** is a separate switch. When enabled for a later target, damage dealt during R9 cannot rescue a missed R8.
+
+After a pause, the runner checks the menu and compares health bars from two battle frames. **Review** means it could not confirm success. **Handover** does not guarantee that the game paused. Check the game before resuming.
+
+## Screenshots
+
+<p align="center">
+  <a href="docs/images/zak-dashboard-en.png"><img src="docs/images/zak-monitor-en.png" width="560" alt="Zak monitor at round 11, level 62, with five estimated health bars"></a>
+  <br><sub>Click the monitor to see the full dashboard. Sample data only. Health bars are visual estimates.</sub>
+</p>
+
+| Zoltan · Formation | Adun · LV Gates |
+| :---: | :---: |
+| [![Zoltan's formation and character slots](docs/images/zoltan-formation-en.png)](docs/images/zoltan-formation-en.png) | [![Adun's adaptive R4 and pause target R7](docs/images/adun-en.png)](docs/images/adun-en.png) |
+| Match each slot to the lineup in your game. | Check the pause target and survival conditions. |
+
+## Quick start
+
+1. **Install.** Use Windows x64 and Python 3.13 x64 with [FFmpeg](https://ffmpeg.org/download.html) and [ADB](https://developer.android.com/tools/releases/platform-tools). Extract `Souls_AutoBoss-Windows.zip` from [Releases](https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest) to a new writable folder. Launch `SoulsAutoRunner.exe` and choose **EN** at the top right.
+2. **Select the boss.** Open the correct team preparation screen in SOULS. Do not start the battle yet. Select the matching profile in the dashboard.
+3. **Connect.** Under **Device**, choose **USB phone** or **Emulator**. Click **Refresh**, select one device, then click **Test & Save**. This checks the video feed without tapping the game.
+4. **Start.** Review **LV Gates** and your lineup, then select **Dashboard → Start**. Watch the first run to check recognition. **Stop** ends monitoring, so pause the game yourself before stopping an active battle.
+
+<details>
+<summary><strong>USB phone or emulator?</strong></summary>
+
+**Android phone:** Use a USB data cable, enable USB debugging and authorize only a trusted computer. Keep SOULS unlocked and in the foreground in portrait mode. The phone must support H.264 streaming and ADB touch input. A successful video check does not guarantee touch access.
+
+**Emulator:** Choose a local instance or enter its ADB port. Zoltan and Adun use 720 × 1280 portrait. Zak accepts 9:16 portrait at 540 × 960 or higher.
+
+![USB device selection using the example serial DEMO-USB](docs/images/usb-connection-en.png)
+
+</details>
+
+<details>
+<summary><strong>Run from source and test offline</strong></summary>
+
+For the updated source, use the [main branch](https://github.com/ainoqqaph/Souls_AutoBoss/tree/main). The original v1.0.0 tag is unchanged. GitHub's automatic source archives do not include the launcher or bundled dependencies. From the project root:
+
+```powershell
+py -3.13 -m pip install --target work/python_deps -r requirements.txt
+powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File .\tools\Self-Test.ps1
+.\MuMuAutoRunner-Settings.cmd
+```
+
+The self-test uses local templates and synthetic scenes. Redact account and device identifiers before reporting issues. Never upload your entire `work` folder.
+
+</details>
+
+---
+
+[Releases](https://github.com/ainoqqaph/Souls_AutoBoss/releases) · [Bilingual reference](GUIDE.md) · [Report an issue](https://github.com/ainoqqaph/Souls_AutoBoss/issues) · [Copyright](COPYRIGHT.txt)
+
+Unofficial tool. Copyright (c) 2026 Elias. All rights reserved.

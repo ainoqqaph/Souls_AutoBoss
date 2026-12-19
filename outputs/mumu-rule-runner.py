@@ -354,6 +354,7 @@ def load_red_boss_rule_options(path: str | Path | None) -> dict[str, Any]:
         "adaptive_pace": False,
         "death_confirm_samples": 1,
         "handover_on_gate_pass": False,
+        "pause_on_last_gate": False,
         "final_goal_round": 14,
         "final_goal_lv": 69,
     }
@@ -402,6 +403,7 @@ def load_red_boss_rule_options(path: str | Path | None) -> dict[str, Any]:
 
     return {
         "boss": boss,
+        "pause_on_last_gate": data.get("pause_on_last_gate") is True,
         "adaptive_pace": data.get("adaptive_pace") is True,
         "death_confirm_samples": death_confirm_samples,
         "handover_on_gate_pass": handover_on_gate_pass,
@@ -456,9 +458,7 @@ def reload_rule_settings_if_changed(
         extra_opts = load_red_boss_rule_options(rules_config)
         ctx.adaptive_pace = extra_opts["adaptive_pace"]
         ctx.death_confirm_samples = int(extra_opts["death_confirm_samples"])
-        ctx.handover_on_gate_pass = bool(extra_opts["handover_on_gate_pass"])
-        ctx.final_goal_round = int(extra_opts["final_goal_round"])
-        ctx.final_goal_lv = int(extra_opts["final_goal_lv"])
+        ctx.set_target(latest_level_gates, extra_opts)
     if (
         latest_level_gates != current_level_gates
         or latest_treant_revive_lv != current_treant_revive_lv
@@ -569,14 +569,17 @@ def treant_metrics_for_role(characters: dict[str, Any], formation: dict[str, str
     return primary
 
 
+def active_gates(gates):
+    return tuple((r, lv) for r, lv in gates if lv > 0)
+
+
 class PaceMemory:
     """Bounded local observations. Never deserialize a policy or modify rules.json."""
 
     WINDOW = 24
-    ROUNDS = (11, 13)
 
-    def __init__(self, path, profile, gates=None):
-        self.eligible = self.ROUNDS if gates is None else tuple(gates)
+    def __init__(self, path, profile, gates):
+        self.eligible = tuple(gates)
         self.path = path
         self.profile = profile
         self.rows = {r: [] for r in self.eligible}
@@ -623,12 +626,14 @@ class PaceMemory:
         target = self.profile["goal"]["round"]
         final_lv = lv if r == target else rounds.get(target, (0, 0))[1]
         for gate, minimum in self.profile["gates"]:
-            if gate not in self.rows or not all(x in rounds for x in (gate-1, gate, gate+1)):
+            if gate not in self.rows or gate not in rounds or gate + 1 not in rounds:
+                continue
+            if gate > 1 and (gate - 1 not in rounds or rounds[gate-1][1] > rounds[gate][0]):
                 continue
             # Missing the end of a round is not evidence it failed.
             start, end = rounds[gate]
             if not (minimum - 2 <= start <= minimum + 2 and 0 <= end - start <= 4
-                    and rounds[gate-1][1] <= start and end <= rounds[gate+1][0]):
+                    and end <= rounds[gate+1][0]):
                 continue
             rows = self.rows[gate]
             rows.append([max(0, minimum - start), end - start, final_lv])
@@ -653,13 +658,13 @@ def sync_legacy_pace(ctx, work: Path, serial: str, formation: dict[str, str], *,
     """Rebind on a live edit, without crediting the new settings for a partial battle."""
     red = ctx.mode in ("red_boss", "all_allies_survive") or ctx.require_all_allies_alive_before_lv > 0
     boss = "red_boss" if red else "classic"
-    gates = [(r, lv) for r, lv in ctx.level_gates if lv > 0]
+    gates = active_gates(ctx.level_gates)
     if red:
         end = ctx.require_all_allies_alive_through_round or 7
         target = ctx.require_all_allies_alive_before_lv or 60
     else:
         end, target = gates[-1] if gates else (0, 0)
-    eligible = [r for r, _ in gates if 1 < r < end]
+    eligible = [r for r, _ in gates if r < end]
     if dry_run or not ctx.adaptive_pace or not eligible:
         ctx.memory = None
         ctx.rounds.clear()
@@ -682,7 +687,7 @@ def finish_legacy_pace(ctx, outcome: str):
     if not ctx.memory or ctx.skip_learning or not ctx.rounds:
         return
     # Only completed decisions are evidence. A stream loss or an operator stop is not.
-    if outcome not in ("restart", "victory_stop", "handover"):
+    if outcome not in ("restart", "victory_stop", "handover", "goal"):
         return
     r = max(ctx.rounds)
     ctx.memory.learn(ctx.attempt_id, ctx.rounds, outcome, r, ctx.rounds[r][1])
@@ -690,7 +695,10 @@ def finish_legacy_pace(ctx, outcome: str):
 
 
 def paced_level_gate(ctx, r, lv, *, healthy: bool):
-    gate = missed_level_gate(r, lv, ctx.level_gates)
+    gates = ctx.level_gates
+    if ctx.pause_on_last_gate:
+        gates = tuple(g for g in gates if g[0] < ctx.final_goal_round)
+    gate = missed_level_gate(r, lv, gates)
     if not ctx.memory or not r:
         return gate
     if ctx.pending_gate and r > ctx.pending_gate[1]:
@@ -727,6 +735,7 @@ class RuleContext:
         self.require_all_allies_alive_through_round = int(require_all_allies_alive_through_round or 7)
         self.death_confirm_samples = max(1, int(death_confirm_samples or 1))
         self.handover_on_gate_pass = bool(handover_on_gate_pass)
+        self.pause_on_last_gate = False
         self.final_goal_round = int(final_goal_round or 14)
         self.final_goal_lv = int(final_goal_lv or 69)
         self.gate_target_reached = False
@@ -749,6 +758,20 @@ class RuleContext:
         self.skip_learning = False
         self.attempt_id = str(time.time_ns())
 
+    def set_target(self, gates, options):
+        self.pause_on_last_gate = options["pause_on_last_gate"]
+        self.handover_on_gate_pass = options["handover_on_gate_pass"] and not self.pause_on_last_gate
+        if not self.pause_on_last_gate:
+            self.final_goal_round = options["final_goal_round"]
+            self.final_goal_lv = options["final_goal_lv"]
+            return
+        enabled = active_gates(gates)
+        if not enabled or enabled[-1][0] > 15 or enabled[-1][1] > 99:
+            raise ValueError("Invalid pause target")
+        self.final_goal_round, self.final_goal_lv = enabled[-1]
+        if self.mode in ("all_allies_survive", "red_boss") or self.require_all_allies_alive_before_lv:
+            self.require_all_allies_alive_through_round, self.require_all_allies_alive_before_lv = enabled[-1]
+
 
 def make_rule_context(rules_config: str | Path | None) -> RuleContext:
     (
@@ -760,7 +783,7 @@ def make_rule_context(rules_config: str | Path | None) -> RuleContext:
         req_round,
     ) = load_extended_rule_settings(rules_config)
     extra_opts = load_red_boss_rule_options(rules_config)
-    return RuleContext(
+    ctx = RuleContext(
         level_gates=gates,
         treant_revive_lv=treant_lv,
         idina_death_lv=idina_lv,
@@ -769,10 +792,9 @@ def make_rule_context(rules_config: str | Path | None) -> RuleContext:
         require_all_allies_alive_through_round=req_round,
         adaptive_pace=extra_opts["adaptive_pace"],
         death_confirm_samples=int(extra_opts["death_confirm_samples"]),
-        handover_on_gate_pass=bool(extra_opts["handover_on_gate_pass"]),
-        final_goal_round=int(extra_opts["final_goal_round"]),
-        final_goal_lv=int(extra_opts["final_goal_lv"]),
     )
+    ctx.set_target(gates, extra_opts)
+    return ctx
 
 
 def red_boss_slot_alive_from_metrics(
@@ -997,7 +1019,7 @@ def evaluate_rule(
             and lv >= target_lv
             and not current_dead_slots
         ):
-            ctx.gate_target_reached = True
+            ctx.gate_target_reached = not ctx.pause_on_last_gate
             if ctx.handover_on_gate_pass:
                 ctx.handover_triggered = True
                 action = "handover"
@@ -1105,6 +1127,15 @@ def evaluate_rule(
             min_lv, gate_round = level_gate
             action = "restart"
             reason = f"LV below {min_lv} by round {gate_round}"
+    if ctx.pause_on_last_gate and scene == "battle" and not ctx.handover_triggered:
+        if fresh and round_number > ctx.final_goal_round:
+            action, reason = "restart", "pause target round passed"
+        elif (fresh and round_number == ctx.final_goal_round and lv >= ctx.final_goal_lv
+              and action == "continue" and not ctx.pending_gate):
+            require_five = ctx.mode in ("all_allies_survive", "red_boss") or ctx.require_all_allies_alive_before_lv
+            if not require_five or not (any_ally_dead or dead_ally_slots or
+                                         (slot_status_map and not all(slot_status_map.values()))):
+                action, reason = "pause", "verify_goal"
     if ctx.pending_gate and action == "continue" and not reason:
         reason = f"adaptive catch-up: R{ctx.pending_gate[1]} LV{ctx.pending_gate[0]}"
     return {
@@ -1132,6 +1163,8 @@ def evaluate_rule(
 
 
 def evaluate_menu(ctx: RuleContext, menu_lv: int | None) -> tuple[str, str]:
+    if ctx.pause_on_last_gate:
+        return "menu_stop", "existing pause; no input sent"
     if ctx.handover_triggered:
         return "menu_wait_victory", "manual handover active; waiting without auto-click"
     if ctx.mode in ("all_allies_survive", "red_boss") or ctx.require_all_allies_alive_before_lv > 0:
@@ -1580,7 +1613,8 @@ def should_retry_adb(proc: subprocess.CompletedProcess[str]) -> bool:
 def adb(args: argparse.Namespace, adb_args: list[str], timeout: float = 30) -> subprocess.CompletedProcess[str]:
     ensure_device(args)
     proc = run([args.adb, "-s", args.serial, *adb_args], timeout=timeout)
-    if should_retry_adb(proc) and not getattr(args, "zak_stream", False):
+    # A lost acknowledgement does not prove that a tap failed.
+    if adb_args[:3] != ["shell", "input", "tap"] and should_retry_adb(proc) and not getattr(args, "zak_stream", False):
         ensure_device(args)
         proc = run([args.adb, "-s", args.serial, *adb_args], timeout=timeout)
     return proc
@@ -1983,6 +2017,77 @@ def restart_battle(args: argparse.Namespace) -> None:
     time.sleep(args.after_start_delay)
 
 
+def pause_at_goal(args, ctx, state, source, run_dir, zak, reader, vision):
+    """One guarded pause only. A changed screen must never fall through to a retry."""
+    if args.dry_run:
+        return
+    phone = args.device_kind == "usb"
+    red = ctx.mode in ("red_boss", "all_allies_survive") or ctx.require_all_allies_alive_before_lv > 0
+    r, lv = state["round"], state["effective_lv"]
+    image, visible, paused = None, [], False
+    status, reason = "handover", "unverified_menu"
+
+    def read():
+        if source is None:
+            frames = capture_frames(args, run_dir, state["capture_sample"] + 1)
+            frame = vision.read_image(frames[-1])
+        else:
+            data = np.frombuffer(source.next_frame(timeout=2), dtype=np.uint8)
+            frame = data.reshape((1280, 720, 3)) if phone else cv2.imdecode(data, cv2.IMREAD_COLOR)
+        if frame is None or frame.shape != (1280, 720, 3):
+            raise zak.SceneChanged("display_changed")
+        return frame, zak.scene(frame)
+
+    def hp_slots(characters):
+        slots = set()
+        for slot in state["formation"].values():
+            metrics = slot_metrics(characters, slot)
+            if metrics.get("red_hp_rows", 0) >= 3 or (not red and metrics.get("hp_alive_guess")):
+                slots.add(slot)
+        return slots
+
+    try:
+        if phone:
+            before = source.tap(TAP_PAUSE)
+        else:
+            if zak.check_game(args) != (720, 1280):
+                raise zak.SceneChanged("display_changed")
+            before, kind = read()
+            if kind != "battle":
+                raise zak.SceneChanged("input_target_changed")
+            tap(args, *TAP_PAUSE)
+        visible = sorted(hp_slots(state["characters"]) & hp_slots(vision.character_metrics(before)))
+        image, r, lv = zak.verified_menu(lambda *a, **kw: zak.wait_for_scene(read, *a, **kw), reader)
+        paused = True
+        if r != ctx.final_goal_round or lv is None or lv < ctx.final_goal_lv:
+            status, reason = "review", "hud_uncertain"
+        elif len(visible) < (5 if red else 1):
+            status, reason = "review", "survival_unverified"
+        else:
+            status, reason = "goal", "verify_goal"
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError, cv2.error) as exc:
+        append_startup_trace(run_dir, f"goal_pause: {exc}")
+        if isinstance(exc, zak.SceneChanged):
+            reason = str(exc)
+
+    count = state["restart_count"]
+    result = dict(boss="red_boss" if red else "classic", status=status, reason=reason,
+                  paused=paused, round=r, lv=lv, stable_hp_slots=visible, restarts=count)
+    path = run_dir / "pause-result.json"
+    if paused:
+        write_image(run_dir / f"{status}_{count}_paused.png", image)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    temp.replace(path)
+    if status == "goal":
+        finish_legacy_pace(ctx, "goal")
+    scene = "menu" if paused else "unknown"
+    append_log(run_dir / "rule_run.jsonl", dict(result, action=status, scene=scene, effective_lv=lv,
+                                              sample=state["sample"], restart_count=count))
+    print(f"sample={state['sample']} scene={scene} round={r} lv={lv} action={status} "
+          f"restarts={count} reason={reason}", flush=True)
+
+
 def restart_from_menu(args: argparse.Namespace) -> None:
     tap(args, *TAP_RESTART)
     time.sleep(args.restart_start_delay)
@@ -2363,8 +2468,8 @@ def main() -> None:
         root / "outputs" / "mumu-read-round-template.py", "mumu_read_round_template"
     )
 
+    zak = load_module(root / "outputs" / "mumu-zak.py", "mumu_zak")
     if load_extended_rule_settings(args.rules_config)[3] == "zak":
-        zak = load_module(root / "outputs" / "mumu-zak.py", "mumu_zak")
         import sys
         zak.monitor(sys.modules[__name__], args, root, run_dir, lv_module, read_state.round_module)
         return
@@ -2383,6 +2488,7 @@ def main() -> None:
     formation = load_formation(args.formation_config)
     append_startup_trace(run_dir, f"formation={formation}")
     ctx = make_rule_context(args.rules_config)
+    pause_reader = zak.Reader(root, lv_module, read_state.round_module)
     append_startup_trace(
         run_dir,
         f"rule_mode={ctx.mode} req_allies_lv={ctx.require_all_allies_alive_before_lv} "
@@ -2397,7 +2503,6 @@ def main() -> None:
     last_handover_round: int | None = None
     if args.device_kind == "usb":
         import sys
-        zak = load_module(root / "outputs" / "mumu-zak.py", "mumu_zak")
         boss = "red_boss" if ctx.mode in ("all_allies_survive", "red_boss") else "classic"
         stream_source, _ = args.usb.open_phone(sys.modules[__name__], args, root, run_dir, zak.scene, boss)
         args.resume_menu = False
@@ -2726,7 +2831,7 @@ def main() -> None:
                     batch_interrupted = True
                     break
 
-                if args.resume_menu and state["scene"] == "pause_or_menu":
+                if (args.resume_menu or ctx.pause_on_last_gate) and state["scene"] == "pause_or_menu":
                     raw_menu_lv = state["lv"]
                     menu_lv = effective_menu_lv(ctx, raw_menu_lv)
                     action, reason = evaluate_menu(ctx, menu_lv)
@@ -2750,6 +2855,8 @@ def main() -> None:
                         f"scene=pause_or_menu lv={menu_lv} raw_lv={raw_menu_lv} "
                         f"action={action} reason={reason}"
                     )
+                    if action == "menu_stop":
+                        return
                     if not args.dry_run and not ctx.handover_triggered:
                         if action == "menu_restart":
                             restart_from_menu(args)
@@ -2936,6 +3043,9 @@ def main() -> None:
                     f"action={action} restarts={restart_count} reason={reason}"
                 )
 
+                if action == "pause":
+                    pause_at_goal(args, ctx, state, stream_source, run_dir, zak, pause_reader, vision_module)
+                    return
                 if action == "restart" and not ctx.handover_triggered:
                     restart_count += 1
                     if not args.dry_run:

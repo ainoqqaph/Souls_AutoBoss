@@ -2135,7 +2135,8 @@ def run_profile_learning_cases() -> None:
                 outcome = "restart"
                 if boss == "red_boss":
                     outcome = step(ctx, 7, 60)["action"]
-                    assert outcome == "handover"
+                    assert outcome == "pause"
+                    outcome = "goal"  # Simulate a verified frozen menu.
                 runner.finish_legacy_pace(ctx, outcome)
                 runner.finish_legacy_pace(ctx, outcome)
                 assert fresh().memory.attempts == i + 1
@@ -2153,20 +2154,26 @@ def run_profile_learning_cases() -> None:
             if boss == "classic":
                 assert step(fresh(), 4, 39, treant_alive=False)["action"] == "restart"
                 assert step(fresh(), 7, 44, icegirl_alive=False)["action"] == "restart"
-                assert step(fresh(), 10, 49)["action"] == "restart"
+                assert step(fresh(), 10, 49)["action"] == "continue"
+                assert step(fresh(), 10, 50)["action"] == "pause"
                 assert step(fresh(), 7, 44)["pace_grace"]
                 high = fresh()
                 high.level_gates = ((11, 59), (13, 62))
+                high.set_target(high.level_gates, {"pause_on_last_gate": True, "handover_on_gate_pass": False})
                 sync(high)
                 assert step(high, 11, 58)["pace_grace"]
-                assert step(high, 13, 61)["action"] == "restart"
+                assert step(high, 11, 59)["action"] == "continue"
+                assert step(high, 13, 61)["action"] == "continue"
+                assert step(high, 13, 62)["action"] == "pause"
                 revive = fresh()
                 revive.level_gates = ((11, 59), (13, 62))
+                revive.set_target(revive.level_gates, {"pause_on_last_gate": True, "handover_on_gate_pass": False})
                 sync(revive)
                 assert step(revive, 11, 58, treant_alive=False)["action"] == "wait_next_sample"
                 assert step(revive, 12, 60, treant_alive=False)["action"] == "restart"
             else:
-                assert step(fresh(), 7, 59)["action"] == "restart"
+                assert step(fresh(), 7, 59)["action"] == "continue"
+                assert step(fresh(), 8, 60)["action"] == "restart"
                 ctx = fresh()
                 for expected in ("continue", "continue", "restart"):
                     assert step(ctx, 7, 60, dead_ally_slots=["center"])["action"] == expected
@@ -2198,8 +2205,29 @@ def run_profile_learning_cases() -> None:
             config.write_text(json.dumps(dict(rules, adaptive_pace=False)))
             ctx = fresh()
             assert ctx.memory is None and step(ctx, 4, start - 1)["action"] == "restart"
+            config.write_text(json.dumps(dict(rules, level_gates=[[1, 34], [5, 45], [9, 58], [12, 63], [13, 0]])))
+            ctx = fresh()
+            assert ctx.memory.eligible == (1, 5, 9)
+            assert step(ctx, 1, 33)["pace_grace"]
+            assert step(ctx, 1, 34)["action"] == "continue"
+            assert step(ctx, 5, 44)["pace_grace"]
+            assert step(ctx, 5, 45)["action"] == "continue"
+            assert step(ctx, 7, 60)["action"] == "continue"
+            assert step(ctx, 12, 62)["action"] == "continue"
+            assert step(ctx, 12, None)["action"] != "pause"
+            assert step(ctx, None, 63)["action"] != "pause"
+            assert step(ctx, 12, 62)["action"] != "pause"
+            assert step(ctx, 12, 63)["action"] == "pause"
+            assert runner.evaluate_menu(ctx, 30)[0] == "menu_stop"
+            assert step(fresh(), 13, 70)["action"] == "restart"
+            if boss == "red_boss":
+                ctx = fresh()
+                for expected in ("continue", "continue", "restart"):
+                    assert step(ctx, 12, 63, dead_ally_slots=["center"])["action"] == expected
+            else:
+                assert step(fresh(), 12, 63, treant_alive=False)["action"] == "wait_next_sample"
         assert len(paths) == 2 and all(p.exists() for p in paths)
-    print("PASS isolated adaptive pace, hard gates, survival, live edits, rollback and handover")
+    print("PASS custom adaptive gates, pause, survival, live edits and rollback")
 
 
 def main() -> None:

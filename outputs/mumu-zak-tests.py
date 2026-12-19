@@ -492,6 +492,103 @@ class PaceMemoryTests(unittest.TestCase):
         self.memory.path.write_text("broken")
         self.assertEqual(self.fresh().grace[13], 1)
 
+    def test_custom_rounds_and_goal_replace_fixed_slots(self):
+        self.rules.update(pause_on_last_gate=True, level_gates=[[12, 63], [5, 47], [9, 61], [13, 0]])
+        self.args.rules_config.write_text(json.dumps(self.rules))
+        battle = self.fresh()
+        self.assertEqual((battle.target, battle.level, battle.grace), (12, 63, {5: 1, 9: 1}))
+        for i in range(8):
+            battle.memory.learn(str(i), {4: [44, 45], 5: [46, 48], 6: [48, 50]}, "goal", 12, 63)
+        self.assertEqual(self.fresh().grace, {5: 2, 9: 1})
+        for _ in range(10):
+            self.assertFalse(battle.decide(9, 60, FULL))
+        self.assertTrue(battle.pace_grace)
+        self.assertFalse(battle.decide(12, 62, FULL))
+        self.assertEqual(battle.decide(12, 63, FULL), "verify_goal")
+        self.assertEqual(battle.frozen("verify_goal", 12, 63), "goal")
+        self.assertEqual(battle.frozen("verify_goal", 13, 64), "review")
+        self.rules.update(level_gates=[[5, 47], [15, 68]])
+        self.args.rules_config.write_text(json.dumps(self.rules))
+        self.assertEqual(self.fresh().grace, {5: 1})
+        self.assertEqual(self.fresh().decide(15, 68, FULL), "verify_goal")
+
+    def test_optional_round8_guard_and_early_pause(self):
+        for target, required, expected in ((9, True, "round8_below_60"), (9, False, "verify_goal"),
+                                           (8, True, "verify_goal"), (4, False, "verify_goal")):
+            self.rules.update(pause_on_last_gate=True, level_gates=[[target, 59]],
+                              required_goal={"round": 8, "lv": 60} if required else None)
+            self.args.rules_config.write_text(json.dumps(self.rules))
+            battle = self.fresh()
+            self.assertIsNone(battle.memory)
+            for _ in range(3):
+                battle.decide(target - 1, 58, FULL)
+            for _ in range(2):
+                decision = battle.decide(target, 59, FULL)
+            self.assertEqual(decision, expected)
+            self.assertEqual(battle.frozen(decision, target, 59), "goal" if expected == "verify_goal" else "restart")
+
+
+class ProfilePauseTests(unittest.TestCase):
+    def simulate(self, *, phone=False, red=False, alive=5, hud=(12, 63), first="battle", dry=False):
+        runner = module("rule-runner")
+        ctx = runner.RuleContext(mode="all_allies_survive" if red else "classic",
+                                 final_goal_round=12, final_goal_lv=63)
+        slots = ["left", "center", "right", "grid5", "bottom"]
+        formation = dict(zip("ABCDE", slots))
+        def bars(n):
+            return {"slots": {s: {"red_hp_rows": 5} for s in slots[:n]}}
+        state = dict(round=12, effective_lv=63, sample=2, restart_count=1,
+                     formation=formation, characters=bars(5))
+        args = SimpleNamespace(device_kind="usb" if phone else "emulator", dry_run=dry)
+        source = Mock()
+        raw = np.zeros((1280, 720, 3), dtype=np.uint8)
+        source.tap.return_value = raw
+        source.next_frame.return_value = raw.tobytes() if phone else runner.cv2.imencode(".png", raw)[1].tobytes()
+        clock = iter(i * .1 for i in range(1000))
+        scenes = ([] if phone else [first]) + ["menu"] * 64
+        with (tempfile.TemporaryDirectory() as folder,
+              patch.object(zak, "check_game", return_value=(720, 1280)),
+              patch.object(zak, "scene", side_effect=scenes),
+              patch.object(zak.time, "monotonic", side_effect=lambda: next(clock)),
+              patch.object(runner, "tap") as tap, patch("builtins.print")):
+            reader, vision = Mock(), Mock()
+            reader.numbers.return_value = hud
+            vision.character_metrics.return_value = bars(alive)
+            runner.pause_at_goal(args, ctx, state, source, Path(folder), zak, reader, vision)
+            if first != "battle" or dry:
+                tap.assert_not_called()
+                source.tap.assert_not_called()
+            elif phone:
+                source.tap.assert_called_once_with(runner.TAP_PAUSE)
+                tap.assert_not_called()
+            else:
+                tap.assert_called_once_with(args, *runner.TAP_PAUSE)
+            path = Path(folder) / "pause-result.json"
+            return json.loads(path.read_text()) if path.exists() else None
+
+    def test_verified_goal_and_survival(self):
+        for phone in (False, True):
+            for red in (False, True):
+                result = self.simulate(phone=phone, red=red, alive=5 if red else 1)
+                self.assertEqual((result["status"], result["paused"]), ("goal", True))
+                result = self.simulate(phone=phone, red=red, alive=4 if red else 0)
+                self.assertEqual((result["status"], result["paused"]), ("review", True))
+
+    def test_never_retry_or_resume_an_uncertain_pause(self):
+        for hud in ((13, 64), (12, 62), (None, None)):
+            self.assertEqual(self.simulate(hud=hud)["status"], "review")
+        self.assertFalse(self.simulate(first="menu")["paused"])
+        self.assertIsNone(self.simulate(dry=True))
+
+    def test_lost_tap_ack_is_never_replayed(self):
+        runner = module("rule-runner")
+        args = SimpleNamespace(adb="offline", serial="emulator-5554", skip_connect=True)
+        failed = SimpleNamespace(returncode=1, stdout="", stderr="device offline")
+        with patch.object(runner, "run", return_value=failed) as run:
+            with self.assertRaises(RuntimeError):
+                runner.tap(args, *runner.TAP_PAUSE)
+            run.assert_called_once()
+
 
 class BriefTests(unittest.TestCase):
     def test_resume_counts_shared_attempt_once(self):
@@ -502,6 +599,7 @@ class BriefTests(unittest.TestCase):
 
         brief = module("run-summary").zak_brief
         self.assertEqual(brief([[]]), "Zak: no battle readings")
+        self.assertIn("R12:1 best_R12:63", brief([[dict(row(0, 12, 63, "goal"), target_round=12)]]))
         first = [row(0, 8, 60, "continue"), row(0, 9, 60, "pause", "ally_low_hp"),
                  row(1, 9, 57, "pause", "below_pace")]
         second = [row(0, 9, 57, "pause", "below_pace"), row(1, 9, 58, "catch_up"),

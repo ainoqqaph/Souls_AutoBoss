@@ -4,10 +4,11 @@
       "boss": "zak",
       "mode": "zak",
       "level_gates": [
-        { "round": 9, "min_lv": 60 },
         { "round": 11, "min_lv": 61 },
-        { "round": 13, "min_lv": 64 }
+        { "round": 13, "min_lv": 64 },
+        { "round": 14, "min_lv": 67 }
       ],
+      "pause_on_last_gate": true,
       "required_goal": { "round": 8, "lv": 60 },
       "adaptive_pace": true,
       "prefer_tank_through_round": 11,
@@ -31,6 +32,8 @@
         { "round": 7, "min_lv": 45 },
         { "round": 10, "min_lv": 50 }
       ],
+      "pause_on_last_gate": true,
+      "final_goal": { "round": 10, "lv": 50 },
       "treant_revive_lv": 55,
       "idina_death_lv": 60
     },
@@ -54,8 +57,9 @@
       "require_all_allies_alive_before_lv": 60,
       "require_all_allies_alive_through_round": 7,
       "death_confirm_samples": 3,
-      "handover_on_gate_pass": true,
-      "final_goal": { "round": 14, "lv": 69 },
+      "handover_on_gate_pass": false,
+      "pause_on_last_gate": true,
+      "final_goal": { "round": 7, "lv": 60 },
       "treant_revive_lv": 55,
       "idina_death_lv": 60
     },

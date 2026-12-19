@@ -401,6 +401,32 @@ function Get-DefaultLevelGates {
     return $script:bossDefaults.($script:settingsBoss).rules.level_gates
 }
 
+function Get-PauseGoal {
+    param([object[]]$Gates)
+    $last = $Gates | Where-Object { [int]$_.min_lv -gt 0 } | Sort-Object { [int]$_.round } | Select-Object -Last 1
+    if ($last) { return [pscustomobject]@{ round = [int]$last.round; lv = [int]$last.min_lv } }
+}
+
+function Get-RuleView {
+    param($Config)
+    # Legacy Zak stored the final level separately and mirrored the R8 check in R9.
+    $gates = @($Config.level_gates)
+    $legacy = -not ($Config.PSObject.Properties["pause_on_last_gate"] -and $Config.pause_on_last_gate)
+    if ($legacy -and (Get-ConfigBoss $Config) -eq "zak") {
+        $target = $Config.final_goal
+        $gates = @($gates | Where-Object {
+            $_.round -ne $target.round -and -not ($_.round -eq 9 -and $_.min_lv -eq 60)
+        })
+        $gates += [pscustomobject]@{ round = $target.round; min_lv = $target.lv }
+        if (-not $Config.PSObject.Properties["required_goal"]) {
+            $Config | Add-Member NoteProperty required_goal $script:bossDefaults.zak.rules.required_goal
+        }
+    }
+    $Config.level_gates = @($gates | Sort-Object round)
+    $Config | Add-Member NoteProperty final_goal (Get-PauseGoal $gates) -Force
+    return $Config
+}
+
 function Get-DefaultTreantReviveLv {
     return 55
 }
@@ -444,7 +470,8 @@ function Save-RulesSettings {
         [Parameter(Mandatory = $true)]
         [int]$IdinaDeathLv,
         [int]$DeathConfirmSamples = 0,
-        [Nullable[bool]]$AdaptivePace = $null
+        [Nullable[bool]]$AdaptivePace = $null,
+        [Nullable[bool]]$RequireRound8 = $null
     )
 
     $rulesPath = Ensure-RulesConfig
@@ -467,16 +494,24 @@ function Save-RulesSettings {
             $outObj[$prop.Name] = $prop.Value
         }
     }
+    $goal = Get-PauseGoal $normalized
+    if (-not $goal) { throw "Select a round and enter a positive LV." }
+    if ($goal.round -gt 15 -or $goal.round -lt 1 -or $goal.lv -gt 99) { throw "Invalid pause target." }
     $outObj["level_gates"] = $normalized
+    $outObj["pause_on_last_gate"] = $true
+    $outObj["final_goal"] = $goal
     if ($script:settingsBoss -eq "classic") {
         $outObj["treant_revive_lv"] = $normalizedTreantLv
         $outObj["idina_death_lv"] = $normalizedIdinaLv
     } elseif ($script:settingsBoss -eq "red_boss") {
-        $targetRound = [int]$outObj["require_all_allies_alive_through_round"]
-        if ($targetRound -lt 1) { $targetRound = 7 }
-        $gate = $normalized | Where-Object { $_.round -eq $targetRound } | Select-Object -First 1
-        if ($gate -and $gate.min_lv -gt 0) { $outObj["require_all_allies_alive_before_lv"] = $gate.min_lv }
+        $outObj["require_all_allies_alive_through_round"] = $goal.round
+        $outObj["require_all_allies_alive_before_lv"] = $goal.lv
+        $outObj["handover_on_gate_pass"] = $false
         if ($DeathConfirmSamples -gt 0) { $outObj["death_confirm_samples"] = $DeathConfirmSamples }
+    } elseif ($script:settingsBoss -eq "zak") {
+        if ($null -ne $RequireRound8 -or -not $outObj.Contains("required_goal")) {
+            $outObj["required_goal"] = if ($RequireRound8 -ne $false) { $script:bossDefaults.zak.rules.required_goal } else { $null }
+        }
     }
     if ($null -ne $AdaptivePace) {
         $outObj["adaptive_pace"] = $AdaptivePace
@@ -490,7 +525,7 @@ function Save-RulesSettings {
 
 function Read-RulesConfigObject {
     $rulesPath = Ensure-RulesConfig
-    return (Get-Content -LiteralPath $rulesPath -Raw | ConvertFrom-Json)
+    return Get-RuleView (Get-Content -LiteralPath $rulesPath -Raw -Encoding UTF8 | ConvertFrom-Json)
 }
 
 function Save-LevelGates {
@@ -536,8 +571,7 @@ function Ensure-RulesConfig {
 }
 
 function Read-LevelGates {
-    $rulesPath = Ensure-RulesConfig
-    $config = Get-Content -LiteralPath $rulesPath -Raw | ConvertFrom-Json
+    $config = Read-RulesConfigObject
     if ($null -eq $config.PSObject.Properties["level_gates"] -or $null -eq $config.level_gates) {
         return @()
     }
