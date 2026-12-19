@@ -29,13 +29,21 @@
 
 ## Zak battle demo
 
-The English segment starts at **00:20**. Watch the monitor flag a revival risk in slot 2 and restart the fight at Lv59. The LV Gates screen shows the pause target of Lv67 in round 14.
+This 20-second walkthrough shows how to monitor Zak, recognize a run that needs a retry, and read the pause target. The dashboard and captions are in English. The in-game interface is in Traditional Chinese.
 
 <p align="center">
-  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo.mp4"><img src="docs/images/zak-demo-en.gif" width="800" alt="Zak at Lv59 in round 8: the monitor flags a revival risk in slot 2 and the game returns to the team screen"></a>
-  <br><a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo.mp4"><strong>Download the full demo (MP4, 40 seconds)</strong></a>
-  <br><sub>00:00 Traditional Chinese &nbsp; · &nbsp; 00:20 English</sub>
+  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo-EN.mp4"><img src="docs/images/zak-demo-en.gif" width="800" alt="Zak at Lv59 in round 8: the monitor flags a revival risk in slot 2 and the game returns to the team screen"></a>
+  <br><a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo-EN.mp4"><strong>Download the English demo (MP4, 20 seconds)</strong></a>
+  <br><sub><a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo.mp4">Bilingual version</a> · English starts at 00:20</sub>
 </p>
+
+| Time | What to look for |
+| :--- | :--- |
+| **00:00** | With SOULS on the team preparation screen, select **Start** in the dashboard. The monitor launches the fight when auto-start is enabled. |
+| **00:04** | The dashboard shows the round, Zak's level, and each ally's estimated HP. |
+| **00:08** | The **R8 end** rule requires Zak to reach **Lv60 before round 9**. |
+| **00:12** | Slot 2 is down at Lv59. The monitor flags a revival risk and restarts the fight. |
+| **00:16** | **LV Gates** shows the configured pause target: **round 14, Lv67, with at least one ally alive**. The demo shows the setting, not a run that reached it. |
 
 ## Set a pause target
 
