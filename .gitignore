@@ -1,3 +1,6 @@
+/python/
+/ffmpeg/
+/platform-tools/
 # Keep live device profiles, run logs, video, OCR samples and local packages private.
 /work/*
 !/work/mumu_vision_probe/

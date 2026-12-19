@@ -412,7 +412,7 @@ def run_capture_retry_case() -> None:
         original_ensure_device = runner.ensure_device
 
         def fake_run(cmd, *positional, **kwargs):
-            if cmd[0] == "ffmpeg":
+            if cmd[0] == runner.FFMPEG:
                 calls["ffmpeg"] += 1
                 if calls["ffmpeg"] == 1:
                     return subprocess.CompletedProcess(cmd, 0)

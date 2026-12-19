@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest/download/Souls_AutoBoss-Windows.zip"><strong>下載 Windows 版 ZIP</strong></a>
+  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Windows-Portable.zip"><strong>下載 Windows 免安裝 ZIP</strong></a>
   &nbsp; · &nbsp; <a href="#快速開始">快速開始</a>
   &nbsp; · &nbsp; <a href="#雅克實戰示範">實戰影片</a>
   &nbsp; · &nbsp; <a href="#介面預覽">介面預覽</a>
@@ -62,7 +62,7 @@
 
 ## 快速開始
 
-1. **準備電腦。** 建議 Windows x64、Python 3.13 x64。確認可執行 [FFmpeg](https://ffmpeg.org/download.html) 及 [ADB](https://developer.android.com/tools/releases/platform-tools)。[下載發行版](https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest) 中的 `Souls_AutoBoss-Windows.zip`，解壓至新資料夾，執行 `SoulsAutoRunner.exe`。
+1. **解壓後開啟。** 在 Windows 10/11 x64 下載 [v1.0.0 免安裝版](https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Windows-Portable.zip)，將整個 ZIP 解壓到可寫入的新資料夾，再開啟 `SoulsAutoRunner.exe`。Python 3.13、OpenCV、NumPy、FFmpeg 和 ADB 均已內附，不必安裝或設定 PATH。
 2. **選擇首領。** 在遊戲進入隊伍準備頁，先別開打。控制面板選相同首領。舊版的「紅色王 / Red Boss」就是 Adun。
 3. **連接裝置。** 在「裝置」選 USB 手機或模擬器，按「重新整理」，選取目標後按「測試並儲存」。測試只讀取畫面，不會點擊。
 4. **開始監控。** 核對等級門檻與站位，回「總覽」按「開始監控」。第一次使用請在旁確認辨識結果。要離開時，先在遊戲內暫停，再按「停止監控」。
@@ -70,7 +70,7 @@
 <details>
 <summary><strong>USB 手機與模擬器怎麼選？</strong></summary>
 
-**Android USB 手機**：使用資料線，開啟 USB 偵錯並在手機上授權信任的電腦。保持 SOULS 在主螢幕直式全螢幕顯示。手機需支援 H.264 串流與 ADB 觸控；畫面測試通過不代表觸控權限已開放。
+**Android USB 手機**：使用資料線，開啟 USB 偵錯並在手機上授權信任的電腦。保持 SOULS 在主螢幕直式全螢幕顯示。手機需支援 H.264 串流與 ADB 觸控；畫面測試通過不代表觸控權限已開放。 若 Windows 未辨識手機，可能仍需廠商的 USB 驅動程式。
 
 **模擬器**：選擇本機裝置或輸入 ADB 連接埠。多開時請指定一台。佐爾坦與 Adun 請設為直式 720 × 1280；雅克使用直式 9:16，最低 540 × 960。
 
@@ -81,7 +81,7 @@
 <details>
 <summary><strong>從原始碼啟動與離線自測</strong></summary>
 
-GitHub 自動產生的 Source code 壓縮檔不含 EXE 或預裝套件。在專案根目錄執行：
+GitHub 自動產生的 Source code 壓縮檔不含 EXE 或內附工具。從原始碼執行才需要準備 Python 3.13 x64、FFmpeg 和 ADB（可使用模擬器附的 ADB）。在專案根目錄執行：
 
 ```powershell
 py -3.13 -m pip install --target work/python_deps -r requirements.txt
@@ -92,6 +92,8 @@ powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File .\tools\Self-Test.p
 自測使用辨識範本與合成場景，不需要操作遊戲。公開回報問題前請遮蔽裝置序號和帳號，不要上傳整個 `work` 資料夾。
 
 </details>
+
+第三方工具與授權請見 [THIRD-PARTY.md](THIRD-PARTY.md)。
 
 ---
 

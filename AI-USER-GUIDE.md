@@ -64,7 +64,7 @@
 
 ## 雅克：第一次設定模擬器
 
-1. 在 Windows 解壓縮整個套件到可寫入的資料夾。保留 `mumu-auto-runner-app` 和 `work`。確認有可用的 64 位元 Python（隨附套件建議 3.13）、OpenCV、NumPy 和可從 PATH 執行的 FFmpeg。
+1. 使用 Windows 10/11 x64 免安裝 ZIP，完整解壓縮到可寫入的資料夾並保留 `mumu-auto-runner-app`。此版已附 Python、OpenCV、NumPy、FFmpeg 和 ADB，不需修改 PATH。原始碼版或舊 ZIP 不適用此說明。
 2. 使用本機 Android 模擬器，開啟本機 ADB 連線。模擬器需支援 `adb exec-out screenrecord --output-format=h264`。不需要開遠端 ADB，也不要為排錯自行開啟 Root。雅克使用模擬器影像串流，不讀 Windows 桌面。
 3. 設為直式 9:16，全螢幕、無黑邊或裁切，最小 540×960，建議 720×1280 或 1080×1920。工具會換算畫面及點擊座標，不會更改模擬器解析度。若顯示比例或遊戲介面有偏移，先調整再測。
 4. 由使用者自行登入 SOULS，進入「虛空獸雅克」，點「戰鬥」到看得到隊伍和「開始戰鬥」的準備頁。保持 SOULS 在模擬器前景。先不要按遊戲內的開始。
@@ -120,7 +120,7 @@
 | --- | --- |
 | 找不到模擬器或手機分頁 | 三個首領都在「裝置」內切換。若只有舊的 Emulator 分頁，關閉舊面板，將新版解壓到新資料夾後再開。 |
 | 清單空白或多台無法自動選擇 | 確認本機 ADB 已開啟、使用正確的 ADB 執行檔，按 `Refresh` 或指定該實例。不要掃描未知埠號或重啟共用的 ADB 服務。 |
-| 找不到 Python、cv2、numpy 或 FFmpeg | 核對實際啟動的 Python 版本、`work/python_deps` 和 FFmpeg 的 PATH。先處理缺少的元件，不要要求重裝整套模擬器。 |
+| 找不到 Python、cv2、numpy 或 FFmpeg | 免安裝版請確認已解壓整個 ZIP，EXE 旁有 `mumu-auto-runner-app`。原始碼版再核對 Python 3.13 x64、`work/python_deps` 與 FFmpeg 的 PATH。 |
 | `SOULS is not foreground`、`unknown` 或沒有新影格 | 讓 SOULS 回到前景，確認是正確裝置、首領準備頁、直式全螢幕 及支援 H.264 的串流。若裝置不支援串流，不宣稱相容。 |
 | `Start` 無法按或找不到準備頁 | 查看是否有未儲存的裝置，選 `Test & Save` 或 `Revert`。核對自動開始選項與當前畫面，首領介紹頁不是準備頁。 |
 | 誤判死亡或過早重開 | 核對隊形、縮放、遮擋、回合及 `reason`。查看 `rule_run.jsonl` 前後幾筆事件。`pause` 只是觸發；`restart`、`retry_sent`、`start_sent` 和 `new_attempt` 是不同階段。 |

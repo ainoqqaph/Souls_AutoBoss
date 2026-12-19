@@ -19,6 +19,9 @@ import numpy as np
 
 
 ADB_DEFAULT = shutil.which("adb") or r"C:\Program Files\Netease\MuMuPlayer\nx_device\12.0\shell\adb.exe"
+
+_BUNDLED_FFMPEG = Path(__file__).resolve().parents[1] / "ffmpeg" / "bin" / "ffmpeg.exe"
+FFMPEG = str(_BUNDLED_FFMPEG) if _BUNDLED_FFMPEG.is_file() else "ffmpeg"
 SERIAL_DEFAULT = "127.0.0.1:5555"
 ROUND_4_LEVEL_GATE_ROUND = 4
 ROUND_4_MIN_LV = 43
@@ -1716,7 +1719,7 @@ class StreamFrameSource:
             adb_cmd = [*self.args.usb.prefix(self.args), "exec-out", "screenrecord",
                        "--output-format=h264", "--size", f"{w}x{h}", "--time-limit", "180", "-"]
         ffmpeg_cmd = [
-            "ffmpeg",
+            FFMPEG,
             "-hide_banner",
             "-loglevel",
             "error",
@@ -1737,7 +1740,7 @@ class StreamFrameSource:
                 # screenrecord preserves the physical aspect ratio. Do not letterbox a second time.
                 vf = f"fps={self.args.analysis_fps:g},scale={w}:{h}:flags=area"
             ffmpeg_cmd = [
-                "ffmpeg", "-loglevel", "error", "-threads", "1", "-probesize", "32",
+                FFMPEG, "-loglevel", "error", "-threads", "1", "-probesize", "32",
                 "-analyzeduration", "0", "-f", "h264", "-i", "pipe:0",
                 "-vf", vf, "-threads", "1",
                 "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1",
@@ -1873,7 +1876,7 @@ class StreamFrameSource:
 
 def decode_frames(args: argparse.Namespace, h264_path: Path, frames_dir: Path) -> list[Path]:
     ffmpeg = [
-        "ffmpeg",
+        FFMPEG,
         "-y",
         "-hide_banner",
         "-loglevel",

@@ -10,14 +10,15 @@ to any third party without explicit permission from Elias.
 未經 Elias 明確同意，不得散佈、轉載、轉售、重新打包、上傳，或提供第三方使用。
 
 新版請解壓縮至新的可寫資料夾，開啟 SoulsAutoRunner.exe，勿同時執行兩套監控。
-電腦需要 Python（隨附套件建議 64 位元 3.13）、OpenCV、NumPy 和 PATH 中可執行的 FFmpeg。
+Windows 10/11 x64 免安裝版已附 Python 3.13、OpenCV、NumPy、FFmpeg 和 ADB。
+請完整解壓縮並保留 mumu-auto-runner-app 資料夾。無需另外安裝這些工具或修改 PATH。
 可切換繁中、英文與三個首領。請先自行進入對應首領的隊伍準備頁。
 
 Android 手機：
 1. 用 USB 資料線接到 Windows，開啟開發人員選項的「USB 偵錯」，解鎖並授權信任的電腦。
 2. 手機保持 SOULS 直式全螢幕。選「裝置 → USB 手機 → 重新整理」，依序號選擇手機。
 3. 按「測試並儲存」，此步不會點擊。確認準備頁和隊伍後，回「總覽」按開始。
-4. 找不到裝置時請安裝廠商 USB 驅動並使用新版 Android SDK Platform-Tools 的 adb.exe。
+4. 找不到裝置時，請確認資料線、USB 偵錯和手機授權；必要時安裝廠商 USB 驅動。
    https://developer.android.com/tools/releases/platform-tools
 5. 需支援 H.264 screenrecord、ADB 觸控，遊戲視窗至少 540×960，直式高寬比 1.52 至 2.55。
    系統限制或特殊版面可能不適用。測試不會驗證觸控權限，請先在旁觀察首場。

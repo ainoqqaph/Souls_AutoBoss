@@ -1,10 +1,10 @@
 # Souls_AutoBoss · 進階手冊 / Reference
 
-[回到首頁](README.md) · [English home](README.en.md) · [繁中操作手冊](AI-USER-GUIDE.md) · [Windows ZIP](https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest/download/Souls_AutoBoss-Windows.zip)
+[回到首頁](README.md) · [English home](README.en.md) · [繁中操作手冊](AI-USER-GUIDE.md) · [Portable Windows ZIP](https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Windows-Portable.zip)
 
 ## English quick start
 
-Use a Windows x64 PC with Python 3.13 x64, FFmpeg and ADB. Download the Windows ZIP above, extract it to a fresh folder and open `SoulsAutoRunner.exe`. Choose **EN** at the top right. Open the boss preparation screen in SOULS, then select the same boss in the dashboard.
+On Windows 10/11 x64, extract the [portable ZIP](https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Windows-Portable.zip) and open `SoulsAutoRunner.exe`. Python, OpenCV, NumPy, FFmpeg and ADB are bundled. Choose **EN** at the top right. Open the boss preparation screen in SOULS, then select the same boss in the dashboard.
 
 Choose **Device → USB phone** or **Emulator**, refresh the list, select the correct device and click **Test & Save**. This checks the video feed without tapping the game. Review the thresholds and formation before choosing **Dashboard → Start**. Pause in the game before stopping the monitor.
 
@@ -223,7 +223,7 @@ If another AI assistant needs to guide a user through setup, give it `AI-USER-GU
 - Recommended MuMu display setting is 720 x 1280 portrait. Keep the game full-screen inside the emulator with no black bars or shifted UI. Different phone models are usually fine if the resolution and layout stay the same.
 - Package paths with spaces or Chinese characters are supported by the EXE, settings window, LV/round template readers, and vision probe image I/O.
 - `config.ps1` defaults to `auto` for Python, dependency path and ADB path.
-- The Windows release includes OpenCV and NumPy for CPython 3.13 x64. For source checkouts, install `requirements.txt` as above.
+- The portable release includes CPython 3.13 x64, OpenCV, NumPy, FFmpeg and ADB. For source checkouts, provide Python, FFmpeg and ADB and install `requirements.txt` as above.
 - Dependency auto-detect uses the included `work\python_deps` folder first. If you want to use a different dependency folder, set `$ExternalDependencyPath` in `config.ps1`.
 - ADB auto-detect checks package-local `adb\adb.exe`, PATH, and common MuMu/Netease install folders. If MuMu is installed in a custom folder, set `$AdbPath` in `config.ps1`.
 - The default serial is `127.0.0.1:5555`. Automatic selection requires one online local emulator and does not fall back to USB.

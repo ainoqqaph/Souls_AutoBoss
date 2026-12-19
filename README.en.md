@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest/download/Souls_AutoBoss-Windows.zip"><strong>Download for Windows</strong></a>
+  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Windows-Portable.zip"><strong>Download portable Windows ZIP</strong></a>
   &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
   &nbsp; · &nbsp; <a href="#zak-battle-demo">Battle demo</a>
   &nbsp; · &nbsp; <a href="#set-a-pause-target">Pause settings</a>
@@ -69,7 +69,7 @@ After a pause, the runner checks the menu and compares health bars from two batt
 
 ## Quick start
 
-1. **Install.** Use Windows x64 and Python 3.13 x64 with [FFmpeg](https://ffmpeg.org/download.html) and [ADB](https://developer.android.com/tools/releases/platform-tools). Extract `Souls_AutoBoss-Windows.zip` from [Releases](https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest) to a new writable folder. Launch `SoulsAutoRunner.exe` and choose **EN** at the top right.
+1. **Extract and launch.** On Windows 10/11 x64, extract the entire [v1.0.0 portable ZIP](https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Windows-Portable.zip) into a new writable folder. Open `SoulsAutoRunner.exe` and choose **EN**. Python 3.13, OpenCV, NumPy, FFmpeg and ADB are bundled. No separate installation or PATH changes are required.
 2. **Select the boss.** Open the correct team preparation screen in SOULS. Do not start the battle yet. Select the matching profile in the dashboard.
 3. **Connect.** Under **Device**, choose **USB phone** or **Emulator**. Click **Refresh**, select one device, then click **Test & Save**. This checks the video feed without tapping the game.
 4. **Start.** Review **LV Gates** and your lineup, then select **Dashboard → Start**. Watch the first run to check recognition. **Stop** ends monitoring, so pause the game yourself before stopping an active battle.
@@ -77,7 +77,7 @@ After a pause, the runner checks the menu and compares health bars from two batt
 <details>
 <summary><strong>USB phone or emulator?</strong></summary>
 
-**Android phone:** Use a USB data cable, enable USB debugging and authorize only a trusted computer. Keep SOULS unlocked and in the foreground in portrait mode. The phone must support H.264 streaming and ADB touch input. A successful video check does not guarantee touch access.
+**Android phone:** Use a USB data cable, enable USB debugging and authorize only a trusted computer. Keep SOULS unlocked and in the foreground in portrait mode. The phone must support H.264 streaming and ADB touch input. A successful video check does not guarantee touch access. If Windows does not detect the phone, you may still need the manufacturer’s USB driver.
 
 **Emulator:** Choose a local instance or enter its ADB port. Zoltan and Adun use 720 × 1280 portrait. Zak accepts 9:16 portrait at 540 × 960 or higher.
 
@@ -88,7 +88,7 @@ After a pause, the runner checks the menu and compares health bars from two batt
 <details>
 <summary><strong>Run from source and test offline</strong></summary>
 
-For the updated source, use the [main branch](https://github.com/ainoqqaph/Souls_AutoBoss/tree/main). The original v1.0.0 tag is unchanged. GitHub's automatic source archives do not include the launcher or bundled dependencies. From the project root:
+For updated source, use the [main branch](https://github.com/ainoqqaph/Souls_AutoBoss/tree/main). The original v1.0.0 tag is unchanged. GitHub's automatic source archives do not include the launcher or bundled tools. To run from source, provide Python 3.13 x64, FFmpeg and ADB (emulator-provided ADB also works), then run these commands from the project root:
 
 ```powershell
 py -3.13 -m pip install --target work/python_deps -r requirements.txt
@@ -102,6 +102,6 @@ The self-test uses local templates and synthetic scenes. Redact account and devi
 
 ---
 
-[Releases](https://github.com/ainoqqaph/Souls_AutoBoss/releases) · [Bilingual reference](GUIDE.md) · [Report an issue](https://github.com/ainoqqaph/Souls_AutoBoss/issues) · [Copyright](COPYRIGHT.txt)
+[Releases](https://github.com/ainoqqaph/Souls_AutoBoss/releases) · [Bilingual reference](GUIDE.md) · [Report an issue](https://github.com/ainoqqaph/Souls_AutoBoss/issues) · [Third-party licenses](THIRD-PARTY.md) · [Copyright](COPYRIGHT.txt)
 
 Unofficial tool. Copyright (c) 2026 Elias. All rights reserved.
