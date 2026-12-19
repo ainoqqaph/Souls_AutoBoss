@@ -1,0 +1,10 @@
+SoulsAutoRunner
+
+Copyright (c) 2026 Elias. All rights reserved.
+Author: Elias
+
+Unauthorized distribution is prohibited.
+Do not distribute, repost, resell, repackage, upload, or provide this software
+to any third party without explicit permission from Elias.
+
+未經 Elias 明確同意，不得散佈、轉載、轉售、重新打包、上傳，或提供第三方使用。

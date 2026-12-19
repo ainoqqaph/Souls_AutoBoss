@@ -1,0 +1,70 @@
+{
+  "zak": {
+    "rules": {
+      "boss": "zak",
+      "mode": "zak",
+      "level_gates": [
+        { "round": 9, "min_lv": 60 },
+        { "round": 11, "min_lv": 61 },
+        { "round": 13, "min_lv": 64 }
+      ],
+      "required_goal": { "round": 8, "lv": 60 },
+      "adaptive_pace": true,
+      "prefer_tank_through_round": 11,
+      "final_goal": { "round": 14, "lv": 67 }
+    },
+    "roles": {
+      "A": "left",
+      "B": "center",
+      "C": "right",
+      "D": "grid5",
+      "E": "bottom"
+    }
+  },
+  "classic": {
+    "rules": {
+      "boss": "classic",
+      "mode": "classic",
+      "adaptive_pace": true,
+      "level_gates": [
+        { "round": 4, "min_lv": 40 },
+        { "round": 7, "min_lv": 45 },
+        { "round": 10, "min_lv": 50 }
+      ],
+      "treant_revive_lv": 55,
+      "idina_death_lv": 60
+    },
+    "roles": {
+      "A": "grid5",
+      "B": "center",
+      "C": "right",
+      "D": "left",
+      "E": "bottom"
+    }
+  },
+  "red_boss": {
+    "rules": {
+      "boss": "red_boss",
+      "mode": "all_allies_survive",
+      "adaptive_pace": true,
+      "level_gates": [
+        { "round": 4, "min_lv": 51 },
+        { "round": 7, "min_lv": 60 }
+      ],
+      "require_all_allies_alive_before_lv": 60,
+      "require_all_allies_alive_through_round": 7,
+      "death_confirm_samples": 3,
+      "handover_on_gate_pass": true,
+      "final_goal": { "round": 14, "lv": 69 },
+      "treant_revive_lv": 55,
+      "idina_death_lv": 60
+    },
+    "roles": {
+      "A": "left",
+      "B": "center",
+      "C": "right",
+      "D": "grid5",
+      "E": "bottom"
+    }
+  }
+}

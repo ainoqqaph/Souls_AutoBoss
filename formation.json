@@ -1,0 +1,9 @@
+﻿{
+    "roles":  {
+                  "A":  "left",
+                  "B":  "center",
+                  "C":  "right",
+                  "D":  "grid5",
+                  "E":  "bottom"
+              }
+}
