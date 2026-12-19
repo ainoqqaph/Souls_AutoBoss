@@ -14,6 +14,7 @@
 <p align="center">
   <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest/download/Souls_AutoBoss-Windows.zip"><strong>Download for Windows</strong></a>
   &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
+  &nbsp; · &nbsp; <a href="#zak-battle-demo">Battle demo</a>
   &nbsp; · &nbsp; <a href="#set-a-pause-target">Pause settings</a>
   &nbsp; · &nbsp; <a href="#screenshots">Screenshots</a>
 </p>
@@ -25,6 +26,16 @@
 | **Zoltan** · Tree | R4 Lv40, R7 Lv45 | **R10 Lv50**. Abala's revival and Idina's survival rules still apply. |
 | **Adun** · Red Boss | R4 Lv51 | **R7 Lv60** with all five allies alive. |
 | **Zak** · Void Beast | R11 Lv61, R13 Lv64 | **R14 Lv67** with a surviving ally. By default, Zak must also reach Lv60 by the end of R8. |
+
+## Zak battle demo
+
+The English segment starts at **00:20**. Watch the monitor flag a revival risk in slot 2 and restart the fight at Lv59. The LV Gates screen shows the pause target of Lv67 in round 14.
+
+<p align="center">
+  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo.mp4"><img src="docs/images/zak-demo-en.gif" width="800" alt="Zak at Lv59 in round 8: the monitor flags a revival risk in slot 2 and the game returns to the team screen"></a>
+  <br><a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo.mp4"><strong>Download the full demo (MP4, 40 seconds)</strong></a>
+  <br><sub>00:00 Traditional Chinese &nbsp; · &nbsp; 00:20 English</sub>
+</p>
 
 ## Set a pause target
 

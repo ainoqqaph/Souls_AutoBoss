@@ -14,6 +14,7 @@
 <p align="center">
   <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/latest/download/Souls_AutoBoss-Windows.zip"><strong>下載 Windows 版 ZIP</strong></a>
   &nbsp; · &nbsp; <a href="#快速開始">快速開始</a>
+  &nbsp; · &nbsp; <a href="#雅克實戰示範">實戰影片</a>
   &nbsp; · &nbsp; <a href="#介面預覽">介面預覽</a>
   &nbsp; · &nbsp; <a href="AI-USER-GUIDE.md">使用手冊</a>
   &nbsp; · &nbsp; <a href="#自訂達標暫停">暫停設定</a>
@@ -26,6 +27,16 @@
 | **佐爾坦** · 樹王 | R4 Lv40、R7 Lv45 | **R10 Lv50**，保留樹人復活與冰女存活判斷。 |
 | **Adun** · 紅色王 | R4 Lv51 | **R7 Lv60 且五人存活**。 |
 | **雅克** · 虛空獸 | R11 Lv61、R13 Lv64 | **R14 Lv67 且仍有人存活**。預設另檢查第 8 回合結束時達 Lv60。 |
+
+## 雅克實戰示範
+
+第 8 回合結束時，雅克只有 Lv58，未達設定的 Lv60。助手自動返回準備畫面，重新開戰。最後的「等級門檻」畫面顯示暫停目標：第 14 回合 Lv67。
+
+<p align="center">
+  <a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo.mp4"><img src="docs/images/zak-demo-zh.gif" width="800" alt="雅克實戰：左側面板顯示第 8 回合 Lv58，右側遊戲開啟選單並重新開戰"></a>
+  <br><a href="https://github.com/ainoqqaph/Souls_AutoBoss/releases/download/v1.0.0/Souls_AutoBoss-Demo.mp4"><strong>下載完整示範影片（MP4，40 秒）</strong></a>
+  <br><sub>00:00 繁體中文 &nbsp; · &nbsp; 00:20 English</sub>
+</p>
 
 ## 自訂達標暫停
 
