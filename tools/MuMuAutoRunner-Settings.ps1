@@ -24,7 +24,7 @@ function Get-BossLabel {
     param([string]$Key)
     switch ($Key) {
         "classic"  { return Localize "Zoltan $([char]0x00B7) Tree" }
-        "red_boss" { return Localize "Red Boss" }
+        "red_boss" { return Localize "Adun $([char]0x00B7) Red Boss" }
         "zak"      { return Localize "Zak $([char]0x00B7) Void Beast" }
         default    { return Localize "Unknown" }
     }
@@ -111,7 +111,7 @@ function Format-LevelGates {
         $targetLv = if ($config.PSObject.Properties.Name -contains "require_all_allies_alive_before_lv") { [int]$config.require_all_allies_alive_before_lv } else { 60 }
         $targetRound = if ($config.PSObject.Properties.Name -contains "require_all_allies_alive_through_round") { [int]$config.require_all_allies_alive_through_round } else { 7 }
         $confirmSamples = if ($config.PSObject.Properties.Name -contains "death_confirm_samples") { [int]$config.death_confirm_samples } else { 3 }
-        $lines += Localize "Mode: Red Boss (5 allies survive)"
+        $lines += Localize "Mode: Adun (5 allies survive)"
         $lines += (Localize "Before R{0} LV{1}: any ally dead ({2}x) restarts") -f $targetRound, $targetLv, $confirmSamples
         $lines += (Localize "At R{0} LV>={1}: silent manual handover") -f $targetRound, $targetLv
         if ($config.PSObject.Properties["final_goal"]) {
@@ -1146,7 +1146,7 @@ $fontBody = New-Object System.Windows.Media.FontFamily("Segoe UI, Microsoft Jhen
           <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="Boss" Foreground="#B7AB99" Margin="0,0,10,0" VerticalAlignment="Center"/>
             <RadioButton x:Name="BossTree" Style="{StaticResource ProfileTab}" GroupName="Boss" Tag="classic" Content="Zoltan &#183; Tree"/>
-            <RadioButton x:Name="BossRed" Style="{StaticResource ProfileTab}" GroupName="Boss" Tag="red_boss" Content="Red Boss"/>
+            <RadioButton x:Name="BossRed" Style="{StaticResource ProfileTab}" GroupName="Boss" Tag="red_boss" Content="Adun &#183; Red Boss"/>
             <RadioButton x:Name="BossZak" Style="{StaticResource ProfileTab}" GroupName="Boss" Tag="zak" Content="Zak &#183; Void Beast"/>
             <Border Width="1" Height="16" Background="#403830" Margin="16,0"/>
             <TextBlock x:Name="PaceModeLabel" VerticalAlignment="Center" Foreground="#BEAF9B" FontSize="13"/>
@@ -2294,7 +2294,7 @@ function Update-SetupSummary {
             "{0} {1}" -f $roleDisplayNames[$_], (Convert-SlotToGridNumber ([string]$roles[$_]))
         }) -join "  $($script:dot)  ")
         if ($script:settingsBoss -eq "red_boss") {
-            Add-SetupRow "Mode" ((Localize "Red Boss: 5 alive at R{0} LV{1}") -f $config.require_all_allies_alive_through_round, $config.require_all_allies_alive_before_lv)
+            Add-SetupRow "Mode" ((Localize "Adun: 5 alive at R{0} LV{1}") -f $config.require_all_allies_alive_through_round, $config.require_all_allies_alive_before_lv)
         } else {
             Add-SetupRow "Mode" (Get-BossLabel "classic")
             Add-SetupRow "Death LV" ((Localize "Abala < {0}  $($script:dot)  Idina < {1}") -f (Read-TreantReviveLv), (Read-IdinaDeathLv))
@@ -3697,6 +3697,9 @@ if ($SelfTest) {
                 $languageButton.IsChecked = $true
                 if ($script:uiLanguage -ne $languageButton.Tag -or $navGates.Content -ne (Localize "LV Gates")) {
                     throw "Language switch failed."
+                }
+                if ($button.Tag -eq "red_boss" -and ($button.Content -notlike "*Adun*" -or $button.Content -ne (Get-BossLabel "red_boss"))) {
+                    throw "Adun profile label and status do not match."
                 }
                 $navGates.IsChecked = $true
                 $window.Content.UpdateLayout()
